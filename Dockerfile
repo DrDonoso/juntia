@@ -6,7 +6,7 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
-FROM ghcr.io/astral-sh/uv:0.13.6@sha256:af22a52f5eafef3d78e551599d405c02df61919d18028f0cea8eda93bc9986d0 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d AS uv
 
 FROM python:3.14-slim@sha256:cd89c30eda26ee911a4611b18680086e0ea42e6f5f8cbe653d07fa7958c9cec8 AS base
 ENV TZ=Europe/Madrid \
@@ -15,6 +15,11 @@ ENV TZ=Europe/Madrid \
     UV_NO_CACHE=1 \
     UV_PYTHON_DOWNLOADS=never \
     PATH="/app/.venv/bin:$PATH"
+# Tesseract reads the scanned pages and pictures of the shared documents for their search, with its
+# English and Spanish models (about 100 MB).
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa \
+    && rm -rf /var/lib/apt/lists/*
 # The application runs from /app/.venv. The system pip is never used, and removing it also drops
 # the outdated packages it vendors.
 RUN python -m pip uninstall --yes --root-user-action=ignore pip \

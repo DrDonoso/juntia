@@ -3,7 +3,7 @@
 import openapiSource from '../../api/openapi.json?raw'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { resetDemo } from '../store'
-import { demoRequest } from '../testing'
+import { demoRequest, signInAdmin } from '../testing'
 import { UNAVAILABLE_IN_DEMO, handlers, unhandledHandler } from './index'
 
 const NOW = new Date(2026, 9, 29, 12)
@@ -82,6 +82,12 @@ describe('the demo API covers the OpenAPI document', () => {
       'POST /api/admin/imports/{preview_id}/ai': {
         method: 'POST', path: '/api/admin/imports/0f8fad5b-d9cb-469f-a165-70867728950e/ai', body: { version: 1 }, admin: true,
       },
+      'GET /api/push': { method: 'GET', path: '/api/push', body: undefined },
+      'PUT /api/push/subscription': {
+        method: 'PUT', path: '/api/push/subscription',
+        body: { endpoint: 'https://web.push.apple.com/device', keys: { p256dh: 'BKey', auth: 'Secret' }, locale: 'en' },
+      },
+      'POST /api/push/unsubscribe': { method: 'POST', path: '/api/push/unsubscribe', body: { endpoint: 'https://web.push.apple.com/device' } },
     }
     const routes = demoRoutes()
     const handled = operations
@@ -89,7 +95,7 @@ describe('the demo API covers the OpenAPI document', () => {
       .map(operation => operation.key)
     expect(Object.keys(requests).sort()).toEqual(handled.sort())
     for (const [key, request] of Object.entries(requests).sort(([, a], [, b]) => Number(a.admin ?? false) - Number(b.admin ?? false))) {
-      if (request.admin) await demoRequest('POST', '/api/admin/auth/login', { body: { username: 'demo', password: 'demo' } })
+      if (request.admin) await signInAdmin()
       expect(await demoRequest(request.method, request.path, { body: request.body }), key).toMatchObject({ status: 403, body: { code: 'demo_unavailable' } })
     }
   })

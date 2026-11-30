@@ -127,6 +127,14 @@ export interface ActionHistoryPage {
   total: number
 }
 
+export interface ActionHit {
+  excerpt: SearchExcerpt | null
+  id: number
+  kind: 'action'
+  status: 'detected' | 'quoting' | 'voting' | 'approved' | 'ordered' | 'in_progress' | 'done' | 'discarded'
+  title: string
+}
+
 export interface ActionIn {
   description?: string
   labels?: string[]
@@ -199,9 +207,9 @@ export interface ApplyRule {
   rule: RuleIn
 }
 
-export interface AuthOut {
-  authenticated: boolean
-  username: string | null
+export interface Body_upload_action_image_api_actions_images_post {
+  file: Blob
+  upload_id: string
 }
 
 export interface Body_upload_api_admin_imports_preview_post {
@@ -209,6 +217,11 @@ export interface Body_upload_api_admin_imports_preview_post {
 }
 
 export interface Body_upload_attachment_api_actions_items__item_id__attachments_post {
+  file: Blob
+  upload_id: string
+}
+
+export interface Body_upload_event_image_api_events_images_post {
   file: Blob
   upload_id: string
 }
@@ -236,9 +249,22 @@ export interface ChangePasswordIn {
   password: string
 }
 
+export interface CommunityImageOut {
+  created_at: string
+  filename: string
+  height: number
+  id: string
+  media_type: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'
+  size: number
+  url: string
+  width: number
+}
+
 export interface CommunityStorageOut {
   active_bytes: number
   active_files: number
+  image_bytes: number
+  image_files: number
   quota_bytes: number
   stored_bytes: number
   withdrawn_bytes: number
@@ -278,6 +304,16 @@ export interface ContactHistoryPage {
   page: number
   pages: number
   total: number
+}
+
+export interface ContactHit {
+  company: string
+  email: string | null
+  excerpt: SearchExcerpt | null
+  id: number
+  kind: 'contact'
+  phone: string
+  title: string
 }
 
 export interface ContactIn {
@@ -364,6 +400,342 @@ export interface DiskSpaceOut {
   free_bytes: number | null
   reserve_bytes: number
   total_bytes: number | null
+}
+
+export interface DocumentBrowseOut {
+  files: DocumentOut[]
+  folder: DocumentFolderOut | null
+  folders: DocumentFolderOut[]
+  limits: DocumentLimitsOut
+  path: DocumentFolderRef[]
+  policy: 'creator' | 'administrator' | 'everyone'
+}
+
+export interface DocumentDeletionOut {
+  author: ActorOut
+  created_at: string
+  document_id: number | null
+  file_count: number
+  file_kind: 'pdf' | 'image' | 'video' | 'document' | 'spreadsheet' | 'presentation' | 'text' | null
+  folder_count: number
+  folder_id: number | null
+  id: string
+  location: string[]
+  name: string
+  stored_bytes: number
+}
+
+export interface DocumentDeletionPage {
+  items: DocumentDeletionOut[]
+  page: number
+  pages: number
+  total: number
+}
+
+export interface DocumentEventOut {
+  author: ActorOut
+  created_at: string
+  folder: string | null
+  id: number
+  kind: 'created' | 'version_added' | 'renamed' | 'moved' | 'deleted' | 'restored' | 'purged' | 'version_purged'
+  location: string[] | null
+  name: string | null
+  number: number | null
+  previous_location: string[] | null
+  previous_name: string | null
+  size: number | null
+}
+
+export interface DocumentExcerpt {
+  after: string
+  before: string
+  match: string
+}
+
+export interface DocumentFileMatch {
+  author: ActorOut
+  can_manage: boolean
+  created_at: string
+  current: DocumentVersionOut
+  excerpt: DocumentExcerpt | null
+  folder_id: number | null
+  id: number
+  kind: 'pdf' | 'image' | 'video' | 'document' | 'spreadsheet' | 'presentation' | 'text'
+  location: DocumentFolderRef[]
+  name: string
+  previewable: boolean
+  updated_at: string
+  version: number
+  version_count: number
+}
+
+export interface DocumentFolderIn {
+  name: string
+  parent_id?: number | null
+}
+
+export interface DocumentFolderInfoOut {
+  author: ActorOut
+  can_delete: boolean
+  can_manage: boolean
+  created_at: string
+  deleted_at: string | null
+  deleted_by: ActorOut | null
+  file_count: number
+  folder_count: number
+  id: number
+  location: DocumentFolderRef[]
+  name: string
+  parent_id: number | null
+  purged_at: string | null
+  size: number
+  updated_at: string
+  version: number
+}
+
+export interface DocumentFolderMatch {
+  author: ActorOut
+  can_delete: boolean
+  can_manage: boolean
+  created_at: string
+  file_count: number
+  folder_count: number
+  id: number
+  location: DocumentFolderRef[]
+  name: string
+  parent_id: number | null
+  size: number
+  updated_at: string
+  version: number
+}
+
+export interface DocumentFolderOut {
+  author: ActorOut
+  can_delete: boolean
+  can_manage: boolean
+  created_at: string
+  file_count: number
+  folder_count: number
+  id: number
+  name: string
+  parent_id: number | null
+  size: number
+  updated_at: string
+  version: number
+}
+
+export interface DocumentFolderRef {
+  id: number
+  name: string
+}
+
+export interface DocumentHistoryPage {
+  items: DocumentEventOut[]
+  page: number
+  pages: number
+  total: number
+}
+
+export interface DocumentInfoOut {
+  author: ActorOut
+  can_manage: boolean
+  created_at: string
+  current: DocumentVersionOut
+  deleted_at: string | null
+  deleted_by: ActorOut | null
+  folder_id: number | null
+  id: number
+  kind: 'pdf' | 'image' | 'video' | 'document' | 'spreadsheet' | 'presentation' | 'text'
+  location: DocumentFolderRef[]
+  name: string
+  previewable: boolean
+  purged_at: string | null
+  text: DocumentTextOut | null
+  updated_at: string
+  version: number
+  version_count: number
+  versions: DocumentVersionOut[]
+}
+
+export interface DocumentItemEdit {
+  folder_id?: number | null
+  name?: string | null
+  version: number
+}
+
+export interface DocumentLimitsOut {
+  archive_max_bytes: number
+  archive_max_files: number
+  archive_max_items: number
+  chunk_bytes: number
+  extensions: string[]
+  max_depth: number
+  max_file_bytes: number
+  max_folder_items: number
+  max_video_bytes: number
+  video_extensions: string[]
+}
+
+export interface DocumentOut {
+  author: ActorOut
+  can_manage: boolean
+  created_at: string
+  current: DocumentVersionOut
+  folder_id: number | null
+  id: number
+  kind: 'pdf' | 'image' | 'video' | 'document' | 'spreadsheet' | 'presentation' | 'text'
+  name: string
+  previewable: boolean
+  updated_at: string
+  version: number
+  version_count: number
+}
+
+export interface DocumentResidentStorageOut {
+  account_deleted: boolean
+  name: string
+  stored_bytes: number
+  user_id: number
+  versions: number
+}
+
+export interface DocumentSearchPage {
+  files: DocumentFileMatch[]
+  folders: DocumentFolderMatch[]
+  page: number
+  pages: number
+  pending: number
+  total: number
+}
+
+export interface DocumentSettings {
+  community_quota_mb: number
+  manage_policy: 'creator' | 'administrator' | 'everyone'
+  max_file_mb: number
+  max_video_mb: number
+  user_quota_mb: number
+}
+
+export interface DocumentSettingsEdit {
+  community_quota_mb?: number | null
+  manage_policy?: 'creator' | 'administrator' | 'everyone' | null
+  max_file_mb?: number | null
+  max_video_mb?: number | null
+  user_quota_mb?: number | null
+}
+
+export interface DocumentStorageOut {
+  administrator_bytes: number
+  current_bytes: number
+  deleted_bytes: number
+  deleted_files: number
+  files: number
+  previous_bytes: number
+  previous_versions: number
+  quota_bytes: number
+  resident_quota_bytes: number
+  residents: DocumentResidentStorageOut[]
+  stored_bytes: number
+  upload_bytes: number
+  uploads: number
+}
+
+export interface DocumentTextCountsOut {
+  empty: number
+  failed: number
+  files: number
+  needs_ocr: number
+  ocr: number
+  partial: number
+  pending: number
+  readable: number
+  text: number
+}
+
+export interface DocumentTextEngineOut {
+  available: boolean
+  language: 'en' | 'es'
+  version: string | null
+}
+
+export interface DocumentTextFileOut {
+  characters: number
+  document_id: number
+  error: 'encrypted' | 'damaged' | 'too_large' | 'timeout' | 'missing' | 'failed' | null
+  kind: 'pdf' | 'image' | 'video' | 'document' | 'spreadsheet' | 'presentation' | 'text'
+  location: DocumentFolderRef[]
+  name: string
+  needs_ocr: boolean
+  ocr_pages: number
+  partial: boolean
+  read_at: string | null
+  reading: boolean
+  status: 'pending' | 'ready' | 'empty' | 'failed' | 'unsupported'
+}
+
+export interface DocumentTextFilePage {
+  items: DocumentTextFileOut[]
+  page: number
+  pages: number
+  total: number
+}
+
+export interface DocumentTextOut {
+  ocr_pages: number
+  partial: boolean
+  status: 'pending' | 'ready' | 'empty' | 'failed' | 'unsupported'
+}
+
+export interface DocumentTextQueueOut {
+  queued: number
+}
+
+export interface DocumentTextReadingOut {
+  document_id: number
+  name: string
+  started_at: string
+}
+
+export interface DocumentTextSummaryOut {
+  counts: DocumentTextCountsOut
+  engine: DocumentTextEngineOut
+  reading: DocumentTextReadingOut | null
+}
+
+export interface DocumentTreeFolderOut {
+  id: number
+  name: string
+  parent_id: number | null
+}
+
+export interface DocumentUploadIn {
+  document_id?: number | null
+  folder_id?: number | null
+  name: string
+  size: number
+  upload_id: string
+}
+
+export interface DocumentUploadOut {
+  document_id: number | null
+  expires_at: string
+  folder_id: number | null
+  id: string
+  name: string
+  received: number
+  size: number
+}
+
+export interface DocumentVersionOut {
+  author: ActorOut
+  created_at: string
+  extension: string
+  id: string
+  media_type: string
+  number: number
+  purged_at: string | null
+  sha256: string
+  size: number
 }
 
 export interface DwellingEdit {
@@ -498,6 +870,19 @@ export interface EventHistoryPage {
   total: number
 }
 
+export interface EventHit {
+  all_day: boolean
+  ends_at: string | null
+  ends_on: string | null
+  excerpt: SearchExcerpt | null
+  id: number
+  kind: 'event'
+  location: string
+  starts_at: string | null
+  starts_on: string | null
+  title: string
+}
+
 export interface EventIn {
   action_id?: number | null
   all_day: boolean
@@ -563,8 +948,27 @@ export interface FeatureFlagIn {
 export interface FeatureFlagsOut {
   actions: boolean
   coefficient: boolean
+  documents: boolean
   events: boolean
   google_login: boolean
+}
+
+export interface FileHit {
+  document_kind: 'pdf' | 'image' | 'video' | 'document' | 'spreadsheet' | 'presentation' | 'text'
+  excerpt: SearchExcerpt | null
+  folder_id: number | null
+  id: number
+  kind: 'file'
+  location: DocumentFolderRef[]
+  title: string
+}
+
+export interface FolderHit {
+  excerpt: SearchExcerpt | null
+  id: number
+  kind: 'folder'
+  location: DocumentFolderRef[]
+  title: string
 }
 
 export interface GeneralSettings {
@@ -601,11 +1005,6 @@ export interface ImportOut {
   start_date: string
 }
 
-export interface LoginIn {
-  password: string
-  username: string
-}
-
 export interface MerchantBreakdown {
   amount: string
   color: string
@@ -620,12 +1019,49 @@ export interface MonthlyTotal {
   net: string
 }
 
+export interface NeighborHit {
+  dwelling: string
+  email: string
+  excerpt: SearchExcerpt | null
+  id: number
+  is_president: boolean
+  kind: 'neighbor'
+  phone: string
+  title: string
+}
+
 export interface NeighborOut {
   email: string
   id: number
   is_president: boolean
   name: string
   phone: string
+}
+
+export interface NotificationKindOut {
+  enabled: boolean
+  kind: 'statement_missing' | 'accounts_ready' | 'action_changes' | 'action_comments' | 'event_changes' | 'event_reminder'
+}
+
+export interface NotificationOut {
+  created_at: string
+  id: number
+  kind: 'statement_missing' | 'accounts_ready' | 'action_changes' | 'action_comments' | 'event_changes' | 'event_reminder'
+  link: string
+  params: Record<string, string>
+  read: boolean
+}
+
+export interface NotificationPreferenceIn {
+  enabled: boolean
+  kind: 'statement_missing' | 'accounts_ready' | 'action_changes' | 'action_comments' | 'event_changes' | 'event_reminder'
+}
+
+export interface NotificationsOut {
+  items: NotificationOut[]
+  kinds: NotificationKindOut[]
+  today: string
+  unread: number
 }
 
 export interface PresidencyIn {
@@ -685,9 +1121,10 @@ export interface ProfileEdit {
 }
 
 export interface ProfileOut {
+  administrator: boolean
   coefficient: string | null
-  dwelling_id: number
-  dwelling_label: string
+  dwelling_id: number | null
+  dwelling_label: string | null
   email: string
   google_linked: boolean
   has_password: boolean
@@ -698,6 +1135,25 @@ export interface ProfileOut {
   version: number
 }
 
+export interface PushConfigOut {
+  public_key: string
+}
+
+export interface PushEndpointIn {
+  endpoint: string
+}
+
+export interface PushKeysIn {
+  auth: string
+  p256dh: string
+}
+
+export interface PushSubscriptionIn {
+  endpoint: string
+  keys: PushKeysIn
+  locale: 'en' | 'es'
+}
+
 export interface RecoveryOut {
   accepted: boolean
 }
@@ -706,6 +1162,8 @@ export interface ResidentStorageOut {
   account_deleted: boolean
   active_bytes: number
   active_files: number
+  image_bytes: number
+  image_files: number
   name: string
   quota_bytes: number
   stored_bytes: number
@@ -770,15 +1228,48 @@ export interface RuleOut {
   skip_ai: boolean
 }
 
+export interface SearchCount {
+  kind: 'action' | 'event' | 'folder' | 'file' | 'neighbor' | 'contact' | 'transaction'
+  total: number
+}
+
+export interface SearchExcerpt {
+  source: 'description' | 'labels' | 'comment' | 'attachment' | 'notes' | 'tags' | 'text'
+  text: string
+}
+
+export interface SearchOut {
+  items: (ActionHit | EventHit | FolderHit | FileHit | NeighborHit | ContactHit | TransactionHit)[]
+  more: boolean
+}
+
+export interface SearchResultsOut {
+  counts: SearchCount[]
+  items: (ActionHit | EventHit | FolderHit | FileHit | NeighborHit | ContactHit | TransactionHit)[]
+  page: number
+  pages: number
+}
+
 export interface SetPasswordIn {
   password: string
   token: string
+}
+
+export interface SetupIn {
+  email: string
+  name: string
+  password: string
+}
+
+export interface SetupOut {
+  available: boolean
 }
 
 export interface StorageOut {
   administrator: StorageUsageOut
   community: CommunityStorageOut
   disk: DiskSpaceOut
+  documents: DocumentStorageOut
   resident_quota_bytes: number
   residents: ResidentStorageOut[]
 }
@@ -786,6 +1277,8 @@ export interface StorageOut {
 export interface StorageUsageOut {
   active_bytes: number
   active_files: number
+  image_bytes: number
+  image_files: number
   stored_bytes: number
   withdrawn_bytes: number
   withdrawn_files: number
@@ -812,6 +1305,51 @@ export interface StoredAttachmentPage {
   total: number
 }
 
+export interface StoredDocumentVersionOut {
+  author: ActorOut
+  created_at: string
+  document_id: number
+  document_name: string
+  extension: string
+  id: string
+  location: string[]
+  media_type: string
+  number: number
+  previewable: boolean
+  purged_at: string | null
+  sha256: string
+  size: number
+}
+
+export interface StoredDocumentVersionPage {
+  items: StoredDocumentVersionOut[]
+  page: number
+  pages: number
+  total: number
+}
+
+export interface StoredImageOut {
+  author: ActionActorOut
+  created_at: string
+  filename: string
+  height: number
+  id: string
+  media_type: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'
+  purged_at: string | null
+  scope: 'actions' | 'events'
+  sha256: string
+  size: number
+  url: string
+  width: number
+}
+
+export interface StoredImagePage {
+  items: StoredImageOut[]
+  page: number
+  pages: number
+  total: number
+}
+
 export interface SummaryOut {
   balance: string | null
   balance_date: string | null
@@ -830,6 +1368,16 @@ export interface SummaryOut {
 export interface TagIn {
   color?: string
   name: string
+}
+
+export interface TransactionHit {
+  amount: string
+  booking_date: string
+  excerpt: SearchExcerpt | null
+  id: number
+  kind: 'transaction'
+  merchant: string
+  title: string
 }
 
 export interface TransactionOut {
@@ -854,11 +1402,11 @@ export interface TransactionPage {
 }
 
 export interface UserAuthOut {
+  administrator: boolean
   authenticated: boolean
   dwelling_id: number | null
   email: string | null
   expires_at: string | null
-  kind: 'resident' | 'administrator' | null
   name: string | null
   user_id: number | null
 }
@@ -869,7 +1417,8 @@ export interface UserDeleteIn {
 }
 
 export interface UserEdit {
-  dwelling_id: number
+  administrator?: boolean
+  dwelling_id?: number | null
   email: string
   name: string
   phone?: string
@@ -877,7 +1426,8 @@ export interface UserEdit {
 }
 
 export interface UserIn {
-  dwelling_id: number
+  administrator?: boolean
+  dwelling_id?: number | null
   email: string
   name: string
   phone?: string
@@ -889,9 +1439,10 @@ export interface UserLoginIn {
 }
 
 export interface UserOut {
+  administrator: boolean
   coefficient: string | null
-  dwelling_id: number
-  dwelling_label: string
+  dwelling_id: number | null
+  dwelling_label: string | null
   email: string
   google_linked: boolean
   has_password: boolean
@@ -926,4 +1477,12 @@ export interface VersionIn {
 export interface VersionOut {
   build_date: string
   version: string
+}
+
+export interface WhatsNewOut {
+  seen: string[] | null
+}
+
+export interface WhatsNewSeenIn {
+  ids: string[]
 }

@@ -13,8 +13,8 @@ from sqlalchemy import Select, select, update
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import FileResponse
 
-from . import ai, imports, queries
-from .auth import DB, Admin, reader_session, settings
+from . import ai, imports, notifications, queries
+from .auth import DB, Admin, Administrator, reader_session, settings
 from .contracts import (
     AccountConfirmation,
     AccountOut,
@@ -62,13 +62,13 @@ async def feature_flags(request: Request, db: DB) -> FeatureFlagsOut:
     flags = await queries.feature_flags(db)
     return FeatureFlagsOut(
         coefficient=flags.coefficient, actions=flags.actions, events=flags.events,
-        google_login=settings(request).google_enabled,
+        documents=flags.documents, google_login=settings(request).google_enabled,
     )
 
 
 @admin_router.patch("/settings/features/{feature}", response_model=FeatureFlagsOut, tags=["Features"])
 async def update_feature_flag(
-    feature: Literal["coefficient", "actions", "events"],
+    feature: Literal["coefficient", "actions", "events", "documents"],
     body: FeatureFlagIn,
     request: Request,
     db: DB,
@@ -78,6 +78,7 @@ async def update_feature_flag(
         "coefficient": State.feature_coefficient,
         "actions": State.feature_actions,
         "events": State.feature_events,
+        "documents": State.feature_documents,
     }[feature]
     changed = await db.scalar(
         update(State).where(State.id == 1).values({column: body.enabled}).returning(State.id)
@@ -306,6 +307,7 @@ async def confirm_import(
     request: Request,
     db: DB,
     admin: Admin,
+    identity: Administrator,
     language: ServerLanguage,
 ) -> ImportOut:
     record = await imports.confirm(db, admin, str(preview_id), body, language=language)
@@ -313,6 +315,9 @@ async def confirm_import(
     if record.id != str(preview_id):
         (settings(request).upload_dir / f"{preview_id}.pdf").unlink(missing_ok=True)
         result = result.model_copy(update={"inserted": 0, "duplicates": result.count})
+    # The statement may bring the accounts of the month that ended last, or be the one an alert
+    # says is missing.
+    await notifications.imported(db, settings(request), identity.user_id, record.id)
     return result
 
 
@@ -331,6 +336,8 @@ async def delete_import(
     admin: Admin,
 ) -> None:
     await imports.remove_import(db, str(import_id), body.revision)
+    # Without it, a month may be missing again, or have no accounts.
+    await notifications.refresh(db)
     try:
         (settings(request).upload_dir / f"{import_id}.pdf").unlink(missing_ok=True)
     except OSError:

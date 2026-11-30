@@ -5,7 +5,7 @@
  * like the backend's `Authorship` columns, so they survive later changes to the neighbor.
  */
 import type {
-  ActionChange, ActionEventOut, ActionSummaryOut, ActorOut, ContactSnapshot, ContactTagIn, EventSnapshot,
+  ActionChange, ActionEventOut, ActionSummaryOut, ActorOut, CommunityImageOut, ContactSnapshot, ContactTagIn, EventSnapshot,
 } from '../../api/schema.gen'
 import { ADMINISTRATOR_ACTOR_NAME } from '../cast'
 import type { IdSequence } from '../core/ids'
@@ -18,7 +18,7 @@ export type ChangeKind = 'created' | 'updated' | 'deleted'
 export interface DemoActionLabel {
   id: number
   name: string
-  /** Null until the administrator chooses one (the app then derives a colour from the name). */
+  /** Null until an administrator chooses one (the app then derives a colour from the name). */
   color: string | null
   version: number
 }
@@ -63,7 +63,7 @@ export interface DemoActionAttachment {
   version: number
   createdAt: string
   withdrawnAt: string | null
-  /** When the administrator purged the file of a withdrawn PDF (SEC-03): its record and history stay. */
+  /** When an administrator purged the file of a withdrawn PDF (SEC-03): its record and history stay. */
   purgedAt: string | null
 }
 
@@ -76,6 +76,28 @@ export interface DemoActionEvent {
   changes: ActionChange[]
   commentId: number | null
   attachmentId: string | null
+}
+
+export type ImageScope = 'actions' | 'events'
+export type ImageMediaType = CommunityImageOut['media_type']
+
+/** An image pasted into a description or a comment (backend `community_images`). */
+export interface DemoCommunityImage {
+  /** The upload id the client chose (a UUID). */
+  id: string
+  /** The section whose routes serve it, under that section's feature switch. */
+  scope: ImageScope
+  filename: string
+  mediaType: ImageMediaType
+  size: number
+  sha256: string
+  width: number
+  height: number
+  /** The file; a purge deletes it (empty), while the record stays. */
+  bytes: Uint8Array<ArrayBuffer>
+  author: ActorOut
+  createdAt: string
+  purgedAt: string | null
 }
 
 export interface DemoEvent {
@@ -162,6 +184,8 @@ export interface CommunityState {
   comments: DemoActionComment[]
   attachments: DemoActionAttachment[]
   actionHistory: DemoActionEvent[]
+  /** Images of action and event texts, whatever text shows them. */
+  images: DemoCommunityImage[]
   events: DemoEvent[]
   eventHistory: DemoEventChange[]
   contactTags: DemoContactTag[]
@@ -172,11 +196,20 @@ export interface CommunityState {
   random: Random
 }
 
-/** An author as the API shows it: administrators always as "Technical administrator" (backend `author_name`). */
+/**
+ * An author as the API shows it (backend `author_name`): the technical administrator of earlier
+ * releases (`kind: 'administrator'`, without an account; only in legacy data, never written now)
+ * always as "Technical administrator"; accounts, administrators included, with their name.
+ */
 export function actorOut(author: ActorOut): ActorOut {
   return author.kind === 'administrator'
     ? { kind: 'administrator', name: ADMINISTRATOR_ACTOR_NAME, user_id: null }
     : { kind: 'resident', name: author.name, user_id: author.user_id }
+}
+
+/** The author snapshot stored with what an actor writes (backend `authorship`): never its role, which may change. */
+export function authorship(actor: ActorOut): ActorOut {
+  return { kind: actor.kind, name: actor.name, user_id: actor.user_id }
 }
 
 /** Code point order, like the backend's binary collations. */

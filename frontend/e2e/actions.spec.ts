@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import { signInAsAdministrator } from './support'
 
 const password = 'synthetic actions resident password'
 test.use({ actionTimeout: 15_000 })
@@ -43,7 +44,7 @@ async function expectDescriptionLayout(page: Page, title: string) {
   await expect(page.locator('.action-heading').getByRole('combobox', { name: `Status of ${title}`, exact: true })).toBeVisible()
   await expect(page.locator('.action-details select')).toHaveCount(0)
   const layout = await page.locator('.action-details').evaluate(element => {
-    const description = element.querySelector('.action-text')
+    const description = element.querySelector('.markdown, .action-text')
     const controls = document.querySelector('.action-heading-controls')
     if (!description || !controls) throw new Error('Missing description or heading controls')
     const style = getComputedStyle(element)
@@ -92,10 +93,7 @@ test('shared actions, retained PDFs and comments, paged Kanban, drag and mobile 
   test.setTimeout(180_000)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto('/admin')
-  await page.getByLabel('Username', { exact: true }).fill('browser-test')
-  await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-test-password')
-  await page.getByRole('button', { name: 'Sign in to administration' }).click()
+  await signInAsAdministrator(page)
   await page.getByRole('link', { name: 'Community portal' }).click()
   await page.getByRole('link', { name: 'Actions', exact: true }).click()
   await expect(page).toHaveURL(/\/actions$/)
@@ -166,7 +164,7 @@ test('shared actions, retained PDFs and comments, paged Kanban, drag and mobile 
     await rename.getByRole('button', { name: 'Save name', exact: true }).click()
     await expect(rename).toHaveCount(0)
     await expect(files.getByRole('button', { name: 'Download quote-street-door.pdf', exact: true })).toBeVisible()
-    const viewPDF = files.getByRole('link', { name: 'View quote-street-door.pdf (new tab)', exact: true })
+    const viewPDF = files.getByRole('link', { name: 'View quote-street-door.pdf', exact: true })
     await expect(viewPDF.locator('svg')).toHaveCount(1)
     expect(await viewPDF.evaluate(element => element.parentElement?.firstElementChild === element)).toBe(true)
     await expect(viewPDF).toHaveAttribute('target', '_blank')
@@ -177,6 +175,9 @@ test('shared actions, retained PDFs and comments, paged Kanban, drag and mobile 
     expect(response.status()).toBe(200)
     expect(response.headers()['content-disposition']).toBe('inline; filename="quote-street-door.pdf"')
     expect(response.headers()['cache-control']).toBe('no-store')
+    // The portal's viewer may show it in a frame of its own; no other site may.
+    expect(response.headers()['x-frame-options']).toBe('SAMEORIGIN')
+    expect(response.headers()['content-security-policy']).toContain("frame-ancestors 'self'")
     expect(await response.body()).toEqual(pdf)
     expect((await new AxeBuilder({ page: first }).analyze()).violations).toEqual([])
     await files.screenshot({ path: testInfo.outputPath('actions-attachments-desktop.png') })
@@ -186,7 +187,7 @@ test('shared actions, retained PDFs and comments, paged Kanban, drag and mobile 
     await expect(second.getByRole('button', { name: `Edit comment ${firstComment.id}`, exact: true })).toHaveCount(0)
     await expect(second.getByRole('button', { name: 'Withdraw quote-street-door.pdf', exact: true })).toHaveCount(0)
     await expect(second.getByRole('button', { name: 'Rename quote-street-door.pdf', exact: true })).toHaveCount(0)
-    await expect(second.getByRole('link', { name: 'View quote-street-door.pdf (new tab)', exact: true })).toBeVisible()
+    await expect(second.getByRole('link', { name: 'View quote-street-door.pdf', exact: true })).toBeVisible()
     await second.getByRole('button', { name: 'Edit action', exact: true }).click()
     const edit = second.getByRole('dialog', { name: 'Edit action' })
     await expectLabelColors(edit.locator('.contact-tag-chip'), labelColors)
@@ -200,7 +201,7 @@ test('shared actions, retained PDFs and comments, paged Kanban, drag and mobile 
     await second.getByLabel('New comment', { exact: true }).fill('I have contacted two suppliers.')
     await second.getByRole('button', { name: 'Post comment' }).click()
     await expect(second.locator('.action-comment-list').getByText('I have contacted two suppliers.', { exact: true })).toBeVisible()
-    expect((await second.request.get('/api/admin/statements')).status()).toBe(401)
+    expect((await second.request.get('/api/admin/statements')).status()).toBe(403)
 
     await first.reload()
     await expect(first.getByRole('heading', { name: title, exact: true })).toBeVisible()

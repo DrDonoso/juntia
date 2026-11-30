@@ -1,0 +1,56 @@
+import type { Messages } from '../../types'
+import type { search as source } from '../en/search'
+
+export const search: Messages<typeof source> = {
+  label: 'Buscar en el portal',
+  placeholder: 'Busca actuaciones, eventos, documentos, personas…',
+  open: 'Buscar',
+  close: 'Cerrar la búsqueda',
+  results: 'Resultados de la búsqueda',
+  loading: 'Buscando…',
+  count: { zero: 'Sin resultados', one: '{count} resultado', other: '{count} resultados' },
+  empty: 'Nada coincide con «{query}».',
+  seeAll: 'Ver todos los resultados',
+  kinds: {
+    action: 'Actuación',
+    event: 'Evento',
+    folder: 'Carpeta',
+    file: 'Documento',
+    neighbor: 'Vecino',
+    contact: 'Contacto',
+    transaction: 'Movimiento',
+  },
+  sources: {
+    comment: 'Comentario:',
+    attachment: 'PDF:',
+    labels: 'Etiquetas:',
+    tags: 'Etiquetas:',
+  },
+  dwelling: 'Vivienda {label}',
+  plural: {
+    action: 'Actuaciones',
+    event: 'Eventos',
+    folder: 'Carpetas',
+    file: 'Documentos',
+    neighbor: 'Vecinos',
+    contact: 'Contactos',
+    transaction: 'Movimientos',
+  },
+  page: {
+    eyebrow: 'Búsqueda',
+    title: 'Resultados de «{query}»',
+    untitled: 'Resultados de la búsqueda',
+    short: 'Escribe al menos dos caracteres en el buscador de arriba.',
+    filters: 'Filtrar por tipo',
+    all: 'Todo',
+    seeKind: {
+      action: 'Ver las {count} actuaciones',
+      event: 'Ver los {count} eventos',
+      folder: 'Ver las {count} carpetas',
+      file: 'Ver los {count} documentos',
+      neighbor: 'Ver los {count} vecinos',
+      contact: 'Ver los {count} contactos',
+      transaction: 'Ver los {count} movimientos',
+    },
+  },
+}

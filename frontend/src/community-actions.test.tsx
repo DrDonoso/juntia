@@ -12,7 +12,7 @@ import { PDF_BYTES, actionDraft, actionRequestParams, actionStatuses, attachment
 import { paletteColor, tagTextColor } from './contact-tags'
 import { setLanguage, translate } from './i18n'
 
-const reader: UserAuthOut = { ...signedOut, authenticated: true, kind: 'resident', user_id: 7, name: 'Alice' }
+const reader: UserAuthOut = { ...signedOut, authenticated: true, user_id: 7, name: 'Alice' }
 const actor = { kind: 'resident' as const, user_id: 7, name: 'Alice' }
 // Whatever name arrives for an administrator author (here a login), the UI must never show it.
 const administrator = { kind: 'administrator' as const, user_id: null, name: 'ops-admin' }
@@ -270,10 +270,12 @@ test('custom label colors survive filtered suggestions and labels outside the fi
   expect(screen.getByText(custom.name).closest('.tag')).toHaveStyle({ backgroundColor: custom.color })
 })
 
-test('moderation is limited to the author and technical administrator', () => {
+test('moderation is limited to the author and administrators', () => {
   expect(canModerate(actor, reader)).toBe(true)
   expect(canModerate(actor, { ...reader, user_id: 8 })).toBe(false)
-  expect(canModerate(actor, { ...reader, kind: 'administrator', user_id: null })).toBe(true)
+  expect(canModerate(actor, { ...reader, user_id: 8, administrator: true })).toBe(true)
+  // What the technical administrator of earlier releases wrote belongs to no account.
+  expect(canModerate({ kind: 'administrator', user_id: null, name: 'Technical administrator' }, reader)).toBe(false)
   expect(canModerate(actor, signedOut)).toBe(false)
 })
 
@@ -438,6 +440,83 @@ test('comment tools respect ownership and withdrawn comments do not expose their
   expect(within(editor).getByText('The previous text will be kept in the history.')).toBeVisible()
 })
 
+test('descriptions and comments are rendered as Markdown, with their pasted images', async () => {
+  const image = '/api/actions/images/0b0f7d2e-5a1c-4c33-9a7e-2f1d6c8e9b10'
+  const described = { ...item, description: `**Urgent**: the lock is stuck\n\n![Broken lock](${image})` }
+  const formatted = { ...comment, body: 'Next steps:\n- ask for a quote\n- vote\n\n<b>not bold</b>' }
+  vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+    if (input === '/api/actions/items/1') return reply(described)
+    if (input.startsWith('/api/actions/items/1/attachments?')) return reply(page([]))
+    if (input.startsWith('/api/actions/items/1/comments?')) return reply(page([formatted]))
+    throw new Error(`Unexpected request: ${input}`)
+  }))
+  renderView(<Routes><Route path="/actions/:itemId" element={<ActionDetailPage />} /></Routes>, '/actions/1')
+  const description = (await screen.findByRole('heading', { name: 'Description' })).closest('section')
+  if (!(description instanceof HTMLElement)) throw new Error('Missing description')
+  expect(within(description).getByText('Urgent').tagName).toBe('STRONG')
+  expect(within(description).getByRole('img', { name: 'Broken lock' })).toHaveAttribute('src', image)
+  expect(within(description).getByRole('link', { name: 'Broken lock' })).toHaveAttribute('target', '_blank')
+  const comments = screen.getByRole('region', { name: 'Comments' })
+  expect(await within(comments).findByText('ask for a quote')).toBeVisible()
+  expect(within(comments).getByText('ask for a quote').tagName).toBe('LI')
+  expect(within(comments).getByText('<b>not bold</b>')).toBeVisible()
+})
+
+test('the action page shows its attachments, then its events, and its comments last', async () => {
+  cache.setQueryData(['features'], { actions: true, coefficient: true, events: true, google_login: false })
+  cache.setQueryData(['events', 'config'], { timezone: 'Europe/Madrid' })
+  vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+    if (input === '/api/actions/items/1') return reply(item)
+    if (input.startsWith('/api/actions/items/1/attachments?') || input.startsWith('/api/actions/items/1/comments?')) return reply(page([]))
+    if (input.startsWith('/api/events?action_id=1&')) return reply(page([]))
+    throw new Error(`Unexpected request: ${input}`)
+  }))
+  renderView(<Routes><Route path="/actions/:itemId" element={<ActionDetailPage />} /></Routes>, '/actions/1')
+  expect(await screen.findByText('This action has no events yet.')).toBeVisible()
+  expect(screen.getAllByRole('region').map(region => region.querySelector('h2')?.textContent)).toEqual(['Attachments', 'Events', 'Comments'])
+})
+
+test('an image pasted into a new comment is uploaded first, then posted in its Markdown', async () => {
+  const posted: unknown[] = []
+  let finishUpload: (() => void) | null = null
+  const fetcher = vi.fn(async (input: string, options: RequestInit = {}) => {
+    if (input.startsWith('/api/actions/items/1/comments?')) return reply(page([]))
+    if (input === '/api/actions/images' && options.method === 'POST') {
+      const uploadId = String((options.body as FormData).get('upload_id'))
+      await new Promise<void>(resolve => { finishUpload = resolve })
+      return reply({
+        id: uploadId, url: `/api/actions/images/${uploadId}`, filename: 'leak.gif', media_type: 'image/gif', size: 14,
+        width: 1, height: 1, created_at: stamp,
+      }, 201)
+    }
+    if (input === '/api/actions/items/1/comments' && options.method === 'POST') {
+      posted.push(JSON.parse(String(options.body)))
+      return reply(comment, 201)
+    }
+    throw new Error(`Unexpected request: ${input}`)
+  })
+  vi.stubGlobal('fetch', fetcher)
+  renderView(<ActionComments itemId={1} reader={reader} onHistory={vi.fn()} />)
+  const field = await screen.findByLabelText('New comment') as HTMLTextAreaElement
+  fireEvent.change(field, { target: { value: 'Photo of the leak:' } })
+  field.focus()
+  field.setSelectionRange(18, 18)
+  const leak = new File([new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0, 0, 0, 0, 0x3b])], 'leak.gif', { type: 'image/gif' })
+  fireEvent.paste(field, { clipboardData: { files: [leak], getData: () => '' } })
+  const post = screen.getByRole('button', { name: 'Post comment' })
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/actions/images', expect.objectContaining({ method: 'POST' })))
+  expect(post).toBeDisabled()
+  expect(field.value).toMatch(/^Photo of the leak:\n!\[Uploading leak…\]\(#upload-[0-9a-f]{8}\)$/)
+  await act(async () => finishUpload?.())
+  await waitFor(() => expect(post).toBeEnabled())
+  const upload = fetcher.mock.calls.find(call => call[0] === '/api/actions/images')?.[1]
+  if (!(upload?.body instanceof FormData)) throw new Error('The image was not uploaded')
+  const uploadId = String(upload.body.get('upload_id'))
+  expect(field).toHaveValue(`Photo of the leak:\n![leak](/api/actions/images/${uploadId})`)
+  fireEvent.click(post)
+  await waitFor(() => expect(posted).toEqual([{ body: `Photo of the leak:\n![leak](/api/actions/images/${uploadId})` }]))
+})
+
 test('history opens on demand in a paginated modal without replacing the comment draft', async () => {
   const changed: ActionEventOut = {
     id: 2, kind: 'updated', author: actor, created_at: stamp,
@@ -489,7 +568,7 @@ test('history opens on demand in a paginated modal without replacing the comment
   expect(await within(dialog).findByText('Withdrew a PDF')).toBeVisible()
   expect(await within(dialog).findByRole('button', { name: 'Download old-quote.pdf' })).toBeVisible()
   expect(requests).toContain('/api/actions/items/1/attachments/retired-pdf')
-  expect(within(dialog).getByRole('link', { name: 'View old-quote.pdf (new tab)' })).toHaveAttribute('title', 'View PDF (new tab)')
+  expect(within(dialog).getByRole('link', { name: 'View old-quote.pdf' })).toHaveAttribute('title', 'View PDF')
   fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(opener).toHaveFocus()
@@ -722,8 +801,8 @@ test('the file picker enforces available slots and cancellation never uploads', 
 
 test.each([
   { code: 'action_attachment_limit', status: 409, message: 'The action already has 20 active PDFs.' },
-  { code: 'action_storage_user_quota', status: 409, message: 'This PDF does not fit in your storage quota. Withdrawn PDFs also count: the administrator can free space by deleting them permanently.' },
-  { code: 'action_storage_community_quota', status: 409, message: 'This PDF does not fit in the community storage quota. Withdrawn PDFs also count: the administrator can free space by deleting them permanently.' },
+  { code: 'action_storage_user_quota', status: 409, message: 'This file does not fit in your storage quota. Withdrawn PDFs and pasted images also count: the administrator can free space by deleting them permanently.' },
+  { code: 'action_storage_community_quota', status: 409, message: 'This file does not fit in the community storage quota. Withdrawn PDFs and pasted images also count: the administrator can free space by deleting them permanently.' },
   { code: 'storage_low_space', status: 507, message: 'The server does not have enough free disk space, so nothing has been saved. Try again later or contact the administrator.' },
 ])('quota errors stop the automatic batch and identify files that were not sent ($code)', async ({ code, status, message }) => {
   const uploads = vi.fn()
@@ -748,7 +827,7 @@ test.each([reader, { ...reader, user_id: 8 }, { ...reader, kind: 'administrator'
   'PDF icon controls show preview first and preserve moderation permissions (%s)', async currentReader => {
     vi.stubGlobal('fetch', vi.fn(async () => reply(page([attachment]))))
     renderView(<ActionAttachments item={item} reader={currentReader} />)
-    const preview = await screen.findByRole('link', { name: 'View quote.pdf (new tab)' })
+    const preview = await screen.findByRole('link', { name: 'View quote.pdf' })
     expect(preview).toHaveAttribute('href', '/api/actions/items/1/attachments/pdf-id/preview')
     expect(preview).toHaveAttribute('target', '_blank')
     expect(preview).toHaveAttribute('rel', 'noopener noreferrer')
@@ -790,7 +869,7 @@ test.each([reader, { ...reader, kind: 'administrator' as const, user_id: null }]
     expect(purged.querySelector('time')).toHaveAttribute('datetime', purgedAt)
     expect(screen.getByText('Withdrawn:', { exact: false }).querySelector('time')).toHaveAttribute('datetime', stamp)
     expect(screen.getByText('quote.pdf')).toBeVisible()
-    expect(screen.queryByRole('link', { name: 'View quote.pdf (new tab)' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'View quote.pdf' })).toBeNull()
     for (const name of ['Download quote.pdf', 'Rename quote.pdf', 'Withdraw quote.pdf']) expect(screen.queryByRole('button', { name })).toBeNull()
     act(() => setLanguage('es'))
     expect(screen.getByText('Eliminado definitivamente:', { exact: false }).querySelector('time')).toHaveAttribute('datetime', purgedAt)
@@ -834,7 +913,7 @@ test('history entries of a PDF deleted permanently never offer its file, whereve
   expect(within(purgeEntry).queryByText('Permanently deleted:', { exact: false })).toBeNull()
   for (const filename of ['new.pdf', 'old.pdf']) {
     expect(within(dialog).queryByRole('button', { name: `Download ${filename}` })).toBeNull()
-    expect(within(dialog).queryByRole('link', { name: `View ${filename} (new tab)` })).toBeNull()
+    expect(within(dialog).queryByRole('link', { name: `View ${filename}` })).toBeNull()
   }
   // A purge listed on the page is enough: only the other PDFs are asked for their state.
   expect(requests).not.toContain('/api/actions/items/1/attachments/new-pdf')
@@ -870,7 +949,7 @@ test('a download of a PDF deleted permanently since the history loaded stops off
   fireEvent.click(await within(dialog).findByRole('button', { name: 'Download quote.pdf' }))
   expect((await within(dialog).findByText('Permanently deleted:', { exact: false })).querySelector('time')).toHaveAttribute('datetime', purgedAt)
   expect(within(dialog).queryByRole('button', { name: 'Download quote.pdf' })).toBeNull()
-  expect(within(dialog).queryByRole('link', { name: 'View quote.pdf (new tab)' })).toBeNull()
+  expect(within(dialog).queryByRole('link', { name: 'View quote.pdf' })).toBeNull()
   expect(requests.filter(path => path === '/api/actions/items/1/attachments/pdf-id')).toHaveLength(2)
   expect(translate('en', 'errors.codes.action_attachment_purged')).toBe('This PDF has been deleted permanently. Its name, size and checksum remain in the history.')
 })

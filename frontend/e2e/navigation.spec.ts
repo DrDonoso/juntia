@@ -7,14 +7,14 @@ async function mockSession(page: Page, { administrator = false, actions = true, 
 } = {}) {
   const state = { authenticated: true, logoutFails: false, logoutRequests: 0 }
   const identity: UserAuthOut = {
-    authenticated: true, kind: administrator ? 'administrator' : 'resident',
+    authenticated: true, administrator,
     name: administrator ? 'Administrator' : 'Test Neighbor',
-    email: administrator ? null : 'neighbor@example.org',
-    user_id: administrator ? null : 1, dwelling_id: administrator ? null : 1,
+    email: administrator ? 'administrator@example.org' : 'neighbor@example.org',
+    user_id: 1, dwelling_id: administrator ? null : 1,
     expires_at: '2099-01-01T00:00:00Z',
   }
   const profile: ProfileOut = {
-    id: 1, name: 'Test Neighbor', email: 'neighbor@example.org', phone: '',
+    id: 1, name: 'Test Neighbor', email: 'neighbor@example.org', phone: '', administrator: false,
     dwelling_id: 1, dwelling_label: '1 A', coefficient: '5.00',
     google_linked: false, has_password: true, last_login_at: null, version: 1,
   }
@@ -26,17 +26,15 @@ async function mockSession(page: Page, { administrator = false, actions = true, 
   await page.route(url => url.pathname.startsWith('/api/'), async route => {
     const path = new URL(route.request().url()).pathname
     const json = (value: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(value) })
-    if (path === '/api/admin/auth/session') return json({
-      authenticated: state.authenticated && administrator, username: administrator ? 'admin' : null,
-    })
     if (path === '/api/auth/session') return json(state.authenticated ? identity : {
-      authenticated: false, kind: null, name: null, email: null,
+      authenticated: false, administrator: false, name: null, email: null,
       user_id: null, dwelling_id: null, expires_at: null,
     })
+    if (path === '/api/auth/setup') return json({ available: false })
     if (path === '/api/settings/general') return json({
       community_name: 'Residential community of Park Avenue and Market Square',
     })
-    if (path === '/api/features') return json({ actions, coefficient: true, events: false, google_login: false })
+    if (path === '/api/features') return json({ actions, coefficient: true, events: false, documents: false, google_login: false })
     if (path === '/api/catalog/categories' || path === '/api/catalog/tags') return json([])
     if (path === '/api/admin/action-labels' || path === '/api/admin/contact-tags') return json({ items: [], total: 0, page: 1, pages: 1 })
     if (path === '/api/summary') return json(summary)
@@ -234,11 +232,16 @@ for (const actions of [true, false]) {
     await expect(page.getByRole('heading', { name: 'General', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Navigation menu', exact: true }).click()
     const navigation = page.getByRole('navigation', { name: 'Administration navigation', exact: true })
-    await expect(navigation.getByRole('link')).toHaveCount(12)
+    await expect(navigation.getByRole('link')).toHaveCount(15)
     await expect(navigation.getByRole('link', { name: 'Features', exact: true })).toHaveAttribute('href', '/admin/features')
     await expect(navigation.getByRole('link', { name: 'Community labels', exact: true })).toHaveAttribute('href', '/admin/labels')
-    await expect(navigation.getByRole('link', { name: 'Deleted contacts', exact: true })).toHaveAttribute('href', '/admin/deleted-contacts')
     await expect(navigation.getByRole('group', { name: 'Settings', exact: true }).getByRole('link', { name: 'Storage', exact: true })).toHaveAttribute('href', '/admin/storage')
+    const housekeeping = navigation.getByRole('group', { name: 'Housekeeping', exact: true })
+    await expect(housekeeping.getByRole('link')).toHaveText(['Free up space', 'Deleted documents', 'Document reading', 'Deleted contacts'])
+    await expect(housekeeping.getByRole('link', { name: 'Free up space', exact: true })).toHaveAttribute('href', '/admin/cleanup')
+    await expect(housekeeping.getByRole('link', { name: 'Deleted documents', exact: true })).toHaveAttribute('href', '/admin/deleted-documents')
+    await expect(housekeeping.getByRole('link', { name: 'Document reading', exact: true })).toHaveAttribute('href', '/admin/document-reading')
+    await expect(housekeeping.getByRole('link', { name: 'Deleted contacts', exact: true })).toHaveAttribute('href', '/admin/deleted-contacts')
     for (const name of ['Actions', 'Neighbors', 'Contacts']) await expect(navigation.getByRole('link', { name, exact: true })).toHaveCount(0)
     await expect(navigation.getByRole('group', { name: 'Management', exact: true })).toHaveCount(0)
     expect(await page.locator('.sidebar').evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true)
@@ -403,8 +406,8 @@ test.describe('Spanish browser', () => {
     await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
     await expect(page.getByRole('textbox', { name: 'Email', exact: true })).toBeVisible()
     await page.goto('/admin')
-    await expect(page.getByRole('heading', { name: 'Administration', exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Sign in to administration', exact: true })).toBeVisible()
+    await expect(page).toHaveURL(/\/login\?next=%2Fadmin$/)
+    await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
     await expect(page.getByRole('combobox', { name: 'Language', exact: true })).toHaveValue('en')
     await page.setViewportSize({ width: 320, height: 640 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)

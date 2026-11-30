@@ -5,7 +5,9 @@ from uuid import uuid4
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     CheckConstraint,
+    ColumnElement,
     Date,
     DateTime,
     ForeignKey,
@@ -15,7 +17,9 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    delete,
     false,
+    select,
     true,
     update,
 )
@@ -57,6 +61,24 @@ class State(Base):
     feature_coefficient: Mapped[bool] = mapped_column(default=True, server_default=true())
     feature_actions: Mapped[bool] = mapped_column(default=True, server_default=true())
     feature_events: Mapped[bool] = mapped_column(default=False, server_default=false())
+    feature_documents: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # Who may rename, move, replace and delete shared documents: "creator", "administrator" or
+    # "everyone". Administrators always may.
+    documents_manage_policy: Mapped[str] = mapped_column(
+        String(20), default="creator", server_default="creator"
+    )
+    # Limits of shared documents in whole MiB, set by the administrator in Storage: the largest
+    # file (videos excepted) and video, and the byte budgets per resident and for the community.
+    documents_max_file_mb: Mapped[int] = mapped_column(default=50, server_default="50")
+    documents_max_video_mb: Mapped[int] = mapped_column(default=1024, server_default="1024")
+    documents_user_quota_mb: Mapped[int] = mapped_column(default=2048, server_default="2048")
+    documents_community_quota_mb: Mapped[int] = mapped_column(
+        default=20480, server_default="20480"
+    )
+    # First run: the login page offers to create the administration account while this is set
+    # and no account exists. Only seeding a new installation sets it (migration 0024 leaves
+    # upgraded ones closed), and creating that account clears it.
+    setup_open: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class Account(Base):
@@ -65,13 +87,6 @@ class Account(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     iban: Mapped[str] = mapped_column(String(24), unique=True)
     name: Mapped[str] = mapped_column(String(150))
-
-
-class Session(Base):
-    __tablename__ = "sessions"
-    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
-    credential_version: Mapped[str] = mapped_column(String(64))
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class Dwelling(Base):
@@ -87,12 +102,18 @@ class Dwelling(Base):
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = {"sqlite_autoincrement": True}
+    __table_args__ = (
+        # Residents live in a dwelling; an administrator may have none.
+        CheckConstraint("administrator OR dwelling_id IS NOT NULL", name="user_dwelling"),
+        {"sqlite_autoincrement": True},
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(254), unique=True)
     name: Mapped[str] = mapped_column(String(150))
     phone: Mapped[str] = mapped_column(String(16), default="", server_default="")
-    dwelling_id: Mapped[int] = mapped_column(ForeignKey("dwellings.id"), index=True)
+    dwelling_id: Mapped[int | None] = mapped_column(ForeignKey("dwellings.id"), index=True)
+    # Administrators open the administration and may manage what others wrote.
+    administrator: Mapped[bool] = mapped_column(default=False, server_default=false())
     password_hash: Mapped[str | None] = mapped_column(String(100))
     activated: Mapped[bool] = mapped_column(default=False, server_default=false())
     google_subject: Mapped[str | None] = mapped_column(String(255), unique=True)
@@ -104,6 +125,11 @@ class User(Base):
     invitation_token_hash: Mapped[str | None] = mapped_column(String(64))
     invitation_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     invitation_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Ids of the "What's new" notes the account has read (see ``whats_new``); NULL until the
+    # interface records them for the first time.
+    whats_new_seen: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True))
+    # The kinds of notifications the account turned off (see ``notifications``); NULL: none.
+    notifications_muted: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True))
 
 
 class UserSession(Base):
@@ -245,7 +271,10 @@ class ImportRow(Base):
 
 
 class Authorship:
-    # Historical identity snapshots survive account deletion; resident IDs are never reused.
+    # Historical identity snapshots survive account deletion; account IDs are never reused.
+    # Every account writes as 'resident' with its user ID, administrators included; rows with
+    # 'administrator' and no user ID were written by the technical administrator of releases
+    # before accounts could administer, and keep showing its fixed label.
     author_user_id: Mapped[int | None] = mapped_column()
     author_kind: Mapped[str] = mapped_column(String(20))
     author_name: Mapped[str] = mapped_column(String(150))
@@ -407,6 +436,37 @@ class ActionEvent(Authorship, Base):
     attachment_id: Mapped[str | None] = mapped_column(ForeignKey("action_attachments.id"))
 
 
+class CommunityImage(Authorship, Base):
+    """An image pasted into the Markdown of an action, a comment or an event."""
+
+    __tablename__ = "community_images"
+    __table_args__ = (
+        author_constraint("community_image_author"),
+        CheckConstraint("scope IN ('actions', 'events')", name="community_image_scope"),
+        CheckConstraint(
+            "media_type IN ('image/png', 'image/jpeg', 'image/gif', 'image/webp')",
+            name="community_image_media_type",
+        ),
+        CheckConstraint("size > 0 AND size <= 10485760", name="community_image_size"),
+        CheckConstraint("width > 0 AND height > 0", name="community_image_dimensions"),
+        Index("ix_community_images_created", "created_at", "id"),
+    )
+    # The upload ID chosen by the browser, so a retried upload is answered from this row.
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    # The section whose API serves it: its session and feature switch apply.
+    scope: Mapped[str] = mapped_column(String(10))
+    storage_key: Mapped[str] = mapped_column(String(36), unique=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    media_type: Mapped[str] = mapped_column(String(20))
+    size: Mapped[int] = mapped_column()
+    sha256: Mapped[str] = mapped_column(String(64))
+    width: Mapped[int] = mapped_column()
+    height: Mapped[int] = mapped_column()
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # The administrator deleted the file; the row remains, so its address answers 410.
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Contact(Base):
     __tablename__ = "contacts"
     __table_args__ = (
@@ -461,6 +521,276 @@ class ContactEvent(Authorship, Base):
     after: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
 
+def one_target(name: str) -> CheckConstraint:
+    return CheckConstraint(
+        "(folder_id IS NOT NULL AND document_id IS NULL) OR "
+        "(folder_id IS NULL AND document_id IS NOT NULL)", name=name,
+    )
+
+
+class DocumentFolder(Authorship, Base):
+    """A folder of the shared documents; the author is who created it."""
+
+    __tablename__ = "document_folders"
+    __table_args__ = (
+        author_constraint("document_folder_author"),
+        CheckConstraint("version >= 1", name="document_folder_version"),
+        CheckConstraint(
+            "purged_at IS NULL OR deleted_at IS NOT NULL", name="document_folder_purge",
+        ),
+        Index("ix_document_folders_parent", "parent_id", "deleted_at"),
+        Index("ix_document_folders_deletion", "deletion_id"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # NULL: at the top level of Documents.
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("document_folders.id"))
+    name: Mapped[str] = mapped_column(String(200))
+    # Names are unique among the active items of a folder, ignoring case and Unicode forms.
+    name_key: Mapped[str] = mapped_column(String(600))
+    version: Mapped[int] = mapped_column(default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Deleted items are hidden from residents; the administrator can restore or purge them.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The DocumentDeletion that removed it, together with everything deleted at the same time.
+    deletion_id: Mapped[str | None] = mapped_column(String(36))
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Document(Authorship, Base):
+    """A shared file; the author uploaded its first version."""
+
+    __tablename__ = "documents"
+    __table_args__ = (
+        author_constraint("document_author"),
+        CheckConstraint("version >= 1", name="document_version"),
+        CheckConstraint("current_number >= 1", name="document_current_number"),
+        CheckConstraint(
+            "kind IN ('pdf', 'image', 'video', 'document', 'spreadsheet', 'presentation', "
+            "'text')",
+            name="document_kind",
+        ),
+        CheckConstraint("purged_at IS NULL OR deleted_at IS NOT NULL", name="document_purge"),
+        Index("ix_documents_folder", "folder_id", "deleted_at"),
+        Index("ix_documents_deletion", "deletion_id"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    folder_id: Mapped[int | None] = mapped_column(ForeignKey("document_folders.id"))
+    name: Mapped[str] = mapped_column(String(200))
+    name_key: Mapped[str] = mapped_column(String(600))
+    kind: Mapped[str] = mapped_column(String(20))
+    # The number of the DocumentVersion shown, downloaded and archived.
+    current_number: Mapped[int] = mapped_column(default=1)
+    version: Mapped[int] = mapped_column(default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    deletion_id: Mapped[str | None] = mapped_column(String(36))
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DocumentVersion(Authorship, Base):
+    """One uploaded file of a document; earlier versions stay until the administrator purges."""
+
+    __tablename__ = "document_versions"
+    __table_args__ = (
+        author_constraint("document_version_author"),
+        UniqueConstraint("document_id", "number", name="document_version_number"),
+        CheckConstraint("number >= 1", name="document_version_number_positive"),
+        CheckConstraint("size > 0", name="document_version_size"),
+        Index("ix_document_versions_author", "author_kind", "author_user_id"),
+    )
+    # The upload ID chosen by the browser, so a retried completion is answered from this row.
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id"))
+    number: Mapped[int] = mapped_column()
+    storage_key: Mapped[str] = mapped_column(String(36), unique=True)
+    extension: Mapped[str] = mapped_column(String(10))
+    media_type: Mapped[str] = mapped_column(String(100))
+    size: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DocumentText(Base):
+    """The text of a document's current version, which the search finds: read in the background
+    from the file itself, with OCR for scanned pages and pictures (document_index.py). Videos and
+    HEIC pictures have none. A purge or a newer version removes it."""
+
+    __tablename__ = "document_texts"
+    __table_args__ = (
+        CheckConstraint("status IN ('pending', 'ready', 'failed')", name="document_text_status"),
+        CheckConstraint("characters >= 0 AND ocr_pages >= 0", name="document_text_counts"),
+        Index("ix_document_texts_queue", "status", "claimed_until"),
+    )
+    version_id: Mapped[str] = mapped_column(ForeignKey("document_versions.id"), primary_key=True)
+    # pending: waiting to be read, or being read; ready: read; failed: could not be read.
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    # As read, on one line. Reading it again keeps the earlier text searchable until it ends.
+    content: Mapped[str] = mapped_column(Text, default="")
+    # The content without case and accents (fold_text), which the search compares.
+    content_key: Mapped[str] = mapped_column(Text, default="")
+    characters: Mapped[int] = mapped_column(default=0)
+    # Pages (or the picture) read with OCR, and the Tesseract model APP_LANGUAGE chose for them.
+    ocr_pages: Mapped[int] = mapped_column(default=0)
+    ocr_language: Mapped[str | None] = mapped_column(String(10))
+    # Scanned pages or a picture went unread because OCR was not available; read again once it is.
+    needs_ocr: Mapped[bool] = mapped_column(default=False)
+    # Only the beginning was read: the file exceeds the limits of what is read of each file.
+    partial: Mapped[bool] = mapped_column(default=False)
+    # Why the latest reading failed (encrypted, damaged, too_large, timeout, missing, failed).
+    error: Mapped[str | None] = mapped_column(String(20))
+    # The reader working on it, which renews its claim while it reads: an abandoned claim expires.
+    claim_id: Mapped[str | None] = mapped_column(String(36))
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    claimed_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DocumentDeletion(Authorship, Base):
+    """One deletion: a file, or a folder with everything it held. The author deleted it."""
+
+    __tablename__ = "document_deletions"
+    __table_args__ = (
+        author_constraint("document_deletion_author"),
+        one_target("document_deletion_target"),
+        CheckConstraint(
+            "restored_at IS NULL OR purged_at IS NULL", name="document_deletion_outcome",
+        ),
+        Index("ix_document_deletions_open", "restored_at", "purged_at", "created_at"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    folder_id: Mapped[int | None] = mapped_column(ForeignKey("document_folders.id"))
+    document_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
+    # Snapshots taken when it was deleted: its name and the names of the folders above it.
+    name: Mapped[str] = mapped_column(String(200))
+    location: Mapped[list[str]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    restored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DocumentEvent(Authorship, Base):
+    __tablename__ = "document_events"
+    __table_args__ = (
+        author_constraint("document_event_author"),
+        one_target("document_event_target"),
+        CheckConstraint(
+            "kind IN ('created', 'version_added', 'renamed', 'moved', 'deleted', 'restored', "
+            "'purged', 'version_purged')",
+            name="document_event_kind",
+        ),
+        Index("ix_document_events_folder", "folder_id", "id"),
+        Index("ix_document_events_document", "document_id", "id"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    folder_id: Mapped[int | None] = mapped_column(ForeignKey("document_folders.id"))
+    document_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
+    kind: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    details: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+
+class DocumentUpload(Authorship, Base):
+    """A file being received in chunks; it becomes a DocumentVersion when completed."""
+
+    __tablename__ = "document_uploads"
+    __table_args__ = (
+        author_constraint("document_upload_author"),
+        CheckConstraint(
+            "size > 0 AND received >= 0 AND received <= size", name="document_upload_progress",
+        ),
+        Index("ix_document_uploads_expiry", "expires_at"),
+        Index("ix_document_uploads_author", "author_kind", "author_user_id", "updated_at"),
+    )
+    # The upload ID chosen by the browser.
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    # A new document in this folder (NULL: the top level), or a new version of document_id.
+    folder_id: Mapped[int | None] = mapped_column(ForeignKey("document_folders.id"))
+    document_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
+    name: Mapped[str] = mapped_column(String(200))
+    extension: Mapped[str] = mapped_column(String(10))
+    size: Mapped[int] = mapped_column(BigInteger)
+    received: Mapped[int] = mapped_column(BigInteger, default=0)
+    storage_key: Mapped[str] = mapped_column(String(36), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Notification(Base):
+    """An alert for one account, under the bell at the top of the portal and, on the devices that
+    turned them on, a push notification (``notifications``). ``key`` says what it is about
+    (``statement_missing:2026-10``): an account never gets the same one twice. Its condition
+    resolves it, and brings it back; dismissing it hides it for good."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (UniqueConstraint("user_id", "key", name="one_notification_per_key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", name="notification_user", ondelete="CASCADE")
+    )
+    kind: Mapped[str] = mapped_column(String(40))
+    key: Mapped[str] = mapped_column(String(100))
+    # What its texts need, by kind: {"month": "2026-10"} for a missing statement.
+    params: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
+    # The page of the portal it opens.
+    link: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PushSubscription(Base):
+    """A browser, or the portal installed on a phone, that receives the account's notifications
+    (``push``): its push service's address and keys, as the browser gave them."""
+
+    __tablename__ = "push_subscriptions"
+    __table_args__ = (CheckConstraint("locale IN ('en', 'es')", name="push_subscription_locale"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", name="push_subscription_user", ondelete="CASCADE"), index=True
+    )
+    # The session that registered it: signing out there forgets it.
+    session_hash: Mapped[str] = mapped_column(String(64), index=True)
+    endpoint: Mapped[str] = mapped_column(String(2048), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(100))
+    auth: Mapped[str] = mapped_column(String(40))
+    # The address of the portal it uses (one of PUBLIC_ORIGIN), which its notifications open.
+    origin: Mapped[str] = mapped_column(String(255))
+    # The language of the interface there, which its notifications speak.
+    locale: Mapped[str] = mapped_column(String(2))
+    # Notifications in a row its push service refused: too many forget it.
+    failures: Mapped[int] = mapped_column(default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PushDelivery(Base):
+    """A notification waiting to reach one device (``push``)."""
+
+    __tablename__ = "push_deliveries"
+    __table_args__ = (
+        UniqueConstraint("notification_id", "subscription_id", name="one_push_delivery"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    notification_id: Mapped[int] = mapped_column(
+        ForeignKey("notifications.id", name="push_delivery_notification", ondelete="CASCADE")
+    )
+    subscription_id: Mapped[int] = mapped_column(
+        ForeignKey("push_subscriptions.id", name="push_delivery_subscription", ondelete="CASCADE"),
+        index=True,
+    )
+    # Sending attempts that failed for now, and when to try again (or a claim while sending).
+    attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    not_before: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 async def lock_state(db: AsyncSession) -> State:
     if db.get_bind().dialect.name == "sqlite":
         # SQLite ignores FOR UPDATE; acquire its write lock before reading the revision.
@@ -469,3 +799,17 @@ async def lock_state(db: AsyncSession) -> State:
     if state is None:
         raise RuntimeError("Database is not initialized; run migrations and seed")
     return state
+
+
+async def forget_devices(db: AsyncSession, condition: ColumnElement[bool]) -> None:
+    """Forget the push devices that meet ``condition``, with the messages waiting for them (SQLite
+    does not cascade)."""
+    await db.execute(
+        delete(PushDelivery)
+        .where(PushDelivery.subscription_id.in_(select(PushSubscription.id).where(condition)))
+        .execution_options(autoflush=False, synchronize_session=False)
+    )
+    await db.execute(
+        delete(PushSubscription).where(condition)
+        .execution_options(autoflush=False, synchronize_session=False)
+    )

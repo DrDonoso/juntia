@@ -673,6 +673,57 @@
         "title": "ActionHistoryPage",
         "type": "object"
       },
+      "ActionHit": {
+        "additionalProperties": false,
+        "properties": {
+          "excerpt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchExcerpt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "action",
+            "default": "action",
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "detected",
+              "quoting",
+              "voting",
+              "approved",
+              "ordered",
+              "in_progress",
+              "done",
+              "discarded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "excerpt",
+          "status"
+        ],
+        "title": "ActionHit",
+        "type": "object"
+      },
       "ActionIn": {
         "additionalProperties": false,
         "properties": {
@@ -1051,29 +1102,24 @@
         "title": "ApplyRule",
         "type": "object"
       },
-      "AuthOut": {
-        "additionalProperties": false,
+      "Body_upload_action_image_api_actions_images_post": {
         "properties": {
-          "authenticated": {
-            "title": "Authenticated",
-            "type": "boolean"
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
           },
-          "username": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Username"
+          "upload_id": {
+            "format": "uuid",
+            "title": "Upload Id",
+            "type": "string"
           }
         },
         "required": [
-          "authenticated"
+          "file",
+          "upload_id"
         ],
-        "title": "AuthOut",
+        "title": "Body_upload_action_image_api_actions_images_post",
         "type": "object"
       },
       "Body_upload_api_admin_imports_preview_post": {
@@ -1108,6 +1154,26 @@
           "upload_id"
         ],
         "title": "Body_upload_attachment_api_actions_items__item_id__attachments_post",
+        "type": "object"
+      },
+      "Body_upload_event_image_api_events_images_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "upload_id": {
+            "format": "uuid",
+            "title": "Upload Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "upload_id"
+        ],
+        "title": "Body_upload_event_image_api_events_images_post",
         "type": "object"
       },
       "CatalogIn": {
@@ -1219,6 +1285,62 @@
         "title": "ChangePasswordIn",
         "type": "object"
       },
+      "CommunityImageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "media_type": {
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "image/gif",
+              "image/webp"
+            ],
+            "title": "Media Type",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "filename",
+          "media_type",
+          "size",
+          "width",
+          "height",
+          "created_at"
+        ],
+        "title": "CommunityImageOut",
+        "type": "object"
+      },
       "CommunityStorageOut": {
         "additionalProperties": false,
         "properties": {
@@ -1228,6 +1350,14 @@
           },
           "active_files": {
             "title": "Active Files",
+            "type": "integer"
+          },
+          "image_bytes": {
+            "title": "Image Bytes",
+            "type": "integer"
+          },
+          "image_files": {
+            "title": "Image Files",
             "type": "integer"
           },
           "quota_bytes": {
@@ -1253,6 +1383,8 @@
           "withdrawn_bytes",
           "active_files",
           "withdrawn_files",
+          "image_bytes",
+          "image_files",
           "quota_bytes"
         ],
         "title": "CommunityStorageOut",
@@ -1463,6 +1595,64 @@
           "pages"
         ],
         "title": "ContactHistoryPage",
+        "type": "object"
+      },
+      "ContactHit": {
+        "additionalProperties": false,
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchExcerpt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "contact",
+            "default": "contact",
+            "title": "Kind",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "excerpt",
+          "company",
+          "email",
+          "phone"
+        ],
+        "title": "ContactHit",
         "type": "object"
       },
       "ContactIn": {
@@ -1903,6 +2093,1962 @@
           "reserve_bytes"
         ],
         "title": "DiskSpaceOut",
+        "type": "object"
+      },
+      "DocumentBrowseOut": {
+        "additionalProperties": false,
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentOut"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentFolderOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "folders": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentFolderOut"
+            },
+            "title": "Folders",
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/DocumentLimitsOut"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentFolderRef"
+            },
+            "title": "Path",
+            "type": "array"
+          },
+          "policy": {
+            "enum": [
+              "creator",
+              "administrator",
+              "everyone"
+            ],
+            "title": "Policy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder",
+          "path",
+          "folders",
+          "files",
+          "policy",
+          "limits"
+        ],
+        "title": "DocumentBrowseOut",
+        "type": "object"
+      },
+      "DocumentDeletionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/ActorOut"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "file_count": {
+            "title": "File Count",
+            "type": "integer"
+          },
+          "file_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pdf",
+                  "image",
+                  "video",
+                  "document",
+                  "spreadsheet",
+                  "presentation",
+                  "text"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Kind"
+          },
+          "folder_count": {
+            "title": "Folder Count",
+            "type": "integer"
+          },
+          "folder_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "stored_bytes": {
+            "title": "Stored Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "folder_id",
+          "document_id",
+          "name",
+          "location",
+          "file_kind",
+          "file_count",
+          "folder_count",
+          "stored_bytes",
+          "author",
+          "created_at"
+        ],
+        "title": "DocumentDeletionOut",
+        "type": "object"
+      },
+      "DocumentDeletionPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentDeletionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pages",
+          "items"
+        ],
+        "title": "DocumentDeletionPage",
+        "type": "object"
+      },
+      "DocumentEventOut": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/ActorOut"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "created",
+              "version_added",
+              "renamed",
+              "moved",
+              "deleted",
+              "restored",
+              "purged",
+              "version_purged"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "previous_location": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Location"
+          },
+          "previous_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Name"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "author",
+          "created_at",
+          "name",
+          "previous_name",
+          "location",
+          "previous_location",
+          "number",
+          "size",
+          "folder"
+        ],
+        "title": "DocumentEventOut",
+        "type": "object"
+      },
+      "DocumentExcerpt": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "match": {
+            "title": "Match",
+            "type": "string"
+          }
+        },
+        "required": [
+          "before",
+          "match",
+          "after"
+        ],
+        "title": "DocumentExcerpt",
+        "type": "object"
+      },
+      "DocumentFileMatch": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/ActorOut"
+          },
+          "can_manage": {
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current": {
+            "$ref": "#/components/schemas/DocumentVersionOut"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentExcerpt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "folder_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "pdf",
+              "image",
+              "video",
+              "document",
+              "spreadsheet",
+              "presentation",
+              "text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentFolderRef"
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "previewable": {
+            "title": "Previewable",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "version_count": {
+            "title": "Version Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "folder_id",
+          "name",
+          "kind",
+          "previewable",
+          "version",
+          "author",
+          "created_at",
+          "updated_at",
+          "current",
+          "version_count",
+          "can_manage",
+          "location",
+          "excerpt"
+        ],
+        "title": "DocumentFileMatch",
+        "type": "object"
+      },
+      "DocumentFolderIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "DocumentFolderIn",
+        "type": "object"
+      },
+      "DocumentFolderInfoOut": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/ActorOut"
+          },
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "can_manage": {
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
+          "deleted_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActorOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "file_count": {
+            "title": "File Count",
+            "type": "integer"
+          },
+          "folder_count": {
+            "title": "Folder Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "location": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentFolderRef"
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "purged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purged At"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "parent_id",
+          "name",
+          "version",
+          "author",
+          "created_at",
+          "updated_at",
+          "file_count",
+          "folder_count",
+          "size",
+          "can_manage",
+          "can_delete",
+          "location",
+          "deleted_at",
+          "deleted_by",
+          "purged_at"
+        ],
+        "title": "DocumentFolderInfoOut",
+        "type": "object"
+      },
+      "DocumentFolderMatch": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/ActorOut"
+          },
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "can_manage": {
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "file_count": {
+            "title": "File Count",
+            "type": "integer"
+          },
+          "folder_count": {
+            "title": "Folder Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "location": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentFolderRef"
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "parent_id",
+          "name",
+          "version",
+          "author",
+          "created_at",
+          "updated_at",
+          "file_count",
+          "folder_count",
+          "size",
+          "can_manage",
+          "can_delete",
+          "location"
+        ],
+        "title": "DocumentFolderMatch",
+        "type": "object"
+      },
+      "DocumentFolderOut": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/ActorOut"
+          },
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "can_manage": {
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "file_count": {
+            "title": "File Count",
+            "type": "integer"
+          },
+          "folder_count": {
+            "title": "Folder Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "parent_id",
+          "name",
+          "version",
+          "author",
+          "created_at",
+          "updated_at",
+          "file_count",
+          "folder_count",
+          "size",
+          "can_manage",
+          "can_delete"
+        ],
+        "title": "DocumentFolderOut",
+        "type": "object"
+      },
+      "DocumentFolderRef": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "DocumentFolderRef",
+        "type": "object"
+      },
+      "DocumentHistoryPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentEventOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pages",
+          "items"
+        ],
+        "title": "DocumentHistoryPage",
+        "type": "object"
+      },
+      "DocumentInfoOut": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/ActorOut"
+          },
+          "can_manage": {
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current": {
+            "$ref": "#/components/schemas/DocumentVersionOut"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
+          "deleted_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActorOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "folder_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "pdf",
+              "image",
+              "video",
+              "document",
+              "spreadsheet",
+              "presentation",
+              "text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentFolderRef"
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "previewable": {
+            "title": "Previewable",
+            "type": "boolean"
+          },
+          "purged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purged At"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentTextOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "version_count": {
+            "title": "Version Count",
+            "type": "integer"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentVersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "folder_id",
+          "name",
+          "kind",
+          "previewable",
+          "version",
+          "author",
+          "created_at",
+          "updated_at",
+          "current",
+          "version_count",
+          "can_manage",
+          "location",
+          "versions",
+          "deleted_at",
+          "deleted_by",
+          "purged_at",
+          "text"
+        ],
+        "title": "DocumentInfoOut",
+        "type": "object"
+      },
+      "DocumentItemEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "folder_id": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "DocumentItemEdit",
+        "type": "object"
+      },
+      "DocumentLimitsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "archive_max_bytes": {
+            "title": "Archive Max Bytes",
+            "type": "integer"
+          },
+          "archive_max_files": {
+            "title": "Archive Max Files",
+            "type": "integer"
+          },
+          "archive_max_items": {
+            "title": "Archive Max Items",
+            "type": "integer"
+          },
+          "chunk_bytes": {
+            "title": "Chunk Bytes",
+            "type": "integer"
+          },
+          "extensions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Extensions",
+            "type": "array"
+          },
+          "max_depth": {
+            "title": "Max Depth",
+            "type": "integer"
+          },
+          "max_file_bytes": {
+            "title": "Max File Bytes",
+            "type": "integer"
+          },
+          "max_folder_items": {
+            "title": "Max Folder Items",
+            "type": "integer"
+          },
+          "max_video_bytes": {
+            "title": "Max Video Bytes",
+            "type": "integer"
+          },
+          "video_extensions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Video Extensions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "extensions",
+          "video_extensions",
+          "max_file_bytes",
+          "max_video_bytes",
+          "chunk_bytes",
+          "max_folder_items",
+          "max_depth",
+          "archive_max_items",
+          "archive_max_files",
+          "archive_max_bytes"
+        ],
+        "title": "DocumentLimitsOut",
+        "type": "object"
+      },
+      "DocumentOut": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/ActorOut"
+          },
+          "can_manage": {
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current": {
+            "$ref": "#/components/schemas/DocumentVersionOut"
+          },
+          "folder_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "pdf",
+              "image",
+              "video",
+              "document",
+              "spreadsheet",
+              "presentation",
+              "text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "previewable": {
+            "title": "Previewable",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "version_count": {
+            "title": "Version Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "folder_id",
+          "name",
+          "kind",
+          "previewable",
+          "version",
+          "author",
+          "created_at",
+          "updated_at",
+          "current",
+          "version_count",
+          "can_manage"
+        ],
+        "title": "DocumentOut",
+        "type": "object"
+      },
+      "DocumentResidentStorageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "account_deleted": {
+            "title": "Account Deleted",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "stored_bytes": {
+            "title": "Stored Bytes",
+            "type": "integer"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          },
+          "versions": {
+            "title": "Versions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "account_deleted",
+          "stored_bytes",
+          "versions"
+        ],
+        "title": "DocumentResidentStorageOut",
+        "type": "object"
+      },
+      "DocumentSearchPage": {
+        "additionalProperties": false,
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentFileMatch"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "folders": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentFolderMatch"
+            },
+            "title": "Folders",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pages",
+          "folders",
+          "files",
+          "pending"
+        ],
+        "title": "DocumentSearchPage",
+        "type": "object"
+      },
+      "DocumentSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "community_quota_mb": {
+            "title": "Community Quota Mb",
+            "type": "integer"
+          },
+          "manage_policy": {
+            "enum": [
+              "creator",
+              "administrator",
+              "everyone"
+            ],
+            "title": "Manage Policy",
+            "type": "string"
+          },
+          "max_file_mb": {
+            "title": "Max File Mb",
+            "type": "integer"
+          },
+          "max_video_mb": {
+            "title": "Max Video Mb",
+            "type": "integer"
+          },
+          "user_quota_mb": {
+            "title": "User Quota Mb",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "manage_policy",
+          "max_file_mb",
+          "max_video_mb",
+          "user_quota_mb",
+          "community_quota_mb"
+        ],
+        "title": "DocumentSettings",
+        "type": "object"
+      },
+      "DocumentSettingsEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "community_quota_mb": {
+            "anyOf": [
+              {
+                "maximum": 10485760.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Community Quota Mb"
+          },
+          "manage_policy": {
+            "anyOf": [
+              {
+                "enum": [
+                  "creator",
+                  "administrator",
+                  "everyone"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manage Policy"
+          },
+          "max_file_mb": {
+            "anyOf": [
+              {
+                "maximum": 10240.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max File Mb"
+          },
+          "max_video_mb": {
+            "anyOf": [
+              {
+                "maximum": 10240.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Video Mb"
+          },
+          "user_quota_mb": {
+            "anyOf": [
+              {
+                "maximum": 10485760.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Quota Mb"
+          }
+        },
+        "title": "DocumentSettingsEdit",
+        "type": "object"
+      },
+      "DocumentStorageOut": {
+        "additionalProperties": false,
+        "description": "Shared documents, which have their own byte budgets.",
+        "properties": {
+          "administrator_bytes": {
+            "title": "Administrator Bytes",
+            "type": "integer"
+          },
+          "current_bytes": {
+            "title": "Current Bytes",
+            "type": "integer"
+          },
+          "deleted_bytes": {
+            "title": "Deleted Bytes",
+            "type": "integer"
+          },
+          "deleted_files": {
+            "title": "Deleted Files",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "previous_bytes": {
+            "title": "Previous Bytes",
+            "type": "integer"
+          },
+          "previous_versions": {
+            "title": "Previous Versions",
+            "type": "integer"
+          },
+          "quota_bytes": {
+            "title": "Quota Bytes",
+            "type": "integer"
+          },
+          "resident_quota_bytes": {
+            "title": "Resident Quota Bytes",
+            "type": "integer"
+          },
+          "residents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentResidentStorageOut"
+            },
+            "title": "Residents",
+            "type": "array"
+          },
+          "stored_bytes": {
+            "title": "Stored Bytes",
+            "type": "integer"
+          },
+          "upload_bytes": {
+            "title": "Upload Bytes",
+            "type": "integer"
+          },
+          "uploads": {
+            "title": "Uploads",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quota_bytes",
+          "resident_quota_bytes",
+          "stored_bytes",
+          "current_bytes",
+          "previous_bytes",
+          "deleted_bytes",
+          "files",
+          "previous_versions",
+          "deleted_files",
+          "administrator_bytes",
+          "upload_bytes",
+          "uploads",
+          "residents"
+        ],
+        "title": "DocumentStorageOut",
+        "type": "object"
+      },
+      "DocumentTextCountsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "empty": {
+            "title": "Empty",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "needs_ocr": {
+            "title": "Needs Ocr",
+            "type": "integer"
+          },
+          "ocr": {
+            "title": "Ocr",
+            "type": "integer"
+          },
+          "partial": {
+            "title": "Partial",
+            "type": "integer"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "readable": {
+            "title": "Readable",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "readable",
+          "pending",
+          "text",
+          "empty",
+          "failed",
+          "partial",
+          "ocr",
+          "needs_ocr"
+        ],
+        "title": "DocumentTextCountsOut",
+        "type": "object"
+      },
+      "DocumentTextEngineOut": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "language": {
+            "enum": [
+              "en",
+              "es"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "available",
+          "version",
+          "language"
+        ],
+        "title": "DocumentTextEngineOut",
+        "type": "object"
+      },
+      "DocumentTextFileOut": {
+        "additionalProperties": false,
+        "properties": {
+          "characters": {
+            "title": "Characters",
+            "type": "integer"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "enum": [
+                  "encrypted",
+                  "damaged",
+                  "too_large",
+                  "timeout",
+                  "missing",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "kind": {
+            "enum": [
+              "pdf",
+              "image",
+              "video",
+              "document",
+              "spreadsheet",
+              "presentation",
+              "text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentFolderRef"
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "needs_ocr": {
+            "title": "Needs Ocr",
+            "type": "boolean"
+          },
+          "ocr_pages": {
+            "title": "Ocr Pages",
+            "type": "integer"
+          },
+          "partial": {
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "reading": {
+            "title": "Reading",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "ready",
+              "empty",
+              "failed",
+              "unsupported"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "name",
+          "kind",
+          "location",
+          "status",
+          "reading",
+          "error",
+          "characters",
+          "ocr_pages",
+          "partial",
+          "needs_ocr",
+          "read_at"
+        ],
+        "title": "DocumentTextFileOut",
+        "type": "object"
+      },
+      "DocumentTextFilePage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentTextFileOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pages",
+          "items"
+        ],
+        "title": "DocumentTextFilePage",
+        "type": "object"
+      },
+      "DocumentTextOut": {
+        "additionalProperties": false,
+        "properties": {
+          "ocr_pages": {
+            "title": "Ocr Pages",
+            "type": "integer"
+          },
+          "partial": {
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "ready",
+              "empty",
+              "failed",
+              "unsupported"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "ocr_pages",
+          "partial"
+        ],
+        "title": "DocumentTextOut",
+        "type": "object"
+      },
+      "DocumentTextQueueOut": {
+        "additionalProperties": false,
+        "properties": {
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "DocumentTextQueueOut",
+        "type": "object"
+      },
+      "DocumentTextReadingOut": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "name",
+          "started_at"
+        ],
+        "title": "DocumentTextReadingOut",
+        "type": "object"
+      },
+      "DocumentTextSummaryOut": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/DocumentTextCountsOut"
+          },
+          "engine": {
+            "$ref": "#/components/schemas/DocumentTextEngineOut"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentTextReadingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "engine",
+          "counts",
+          "reading"
+        ],
+        "title": "DocumentTextSummaryOut",
+        "type": "object"
+      },
+      "DocumentTreeFolderOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          }
+        },
+        "required": [
+          "id",
+          "parent_id",
+          "name"
+        ],
+        "title": "DocumentTreeFolderOut",
+        "type": "object"
+      },
+      "DocumentUploadIn": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "folder_id": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Id"
+          },
+          "name": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "size": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Size",
+            "type": "integer"
+          },
+          "upload_id": {
+            "format": "uuid",
+            "title": "Upload Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id",
+          "name",
+          "size"
+        ],
+        "title": "DocumentUploadIn",
+        "type": "object"
+      },
+      "DocumentUploadOut": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "folder_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "received": {
+            "title": "Received",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "size",
+          "received",
+          "folder_id",
+          "document_id",
+          "expires_at"
+        ],
+        "title": "DocumentUploadOut",
+        "type": "object"
+      },
+      "DocumentVersionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/ActorOut"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "extension": {
+            "title": "Extension",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "purged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purged At"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "extension",
+          "media_type",
+          "size",
+          "sha256",
+          "author",
+          "created_at",
+          "purged_at"
+        ],
+        "title": "DocumentVersionOut",
         "type": "object"
       },
       "DwellingEdit": {
@@ -2635,6 +4781,104 @@
         "title": "EventHistoryPage",
         "type": "object"
       },
+      "EventHit": {
+        "additionalProperties": false,
+        "properties": {
+          "all_day": {
+            "title": "All Day",
+            "type": "boolean"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchExcerpt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "event",
+            "default": "event",
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "excerpt",
+          "location",
+          "all_day",
+          "starts_at",
+          "ends_at",
+          "starts_on",
+          "ends_on"
+        ],
+        "title": "EventHit",
+        "type": "object"
+      },
       "EventIn": {
         "additionalProperties": false,
         "properties": {
@@ -3050,6 +5294,10 @@
             "title": "Coefficient",
             "type": "boolean"
           },
+          "documents": {
+            "title": "Documents",
+            "type": "boolean"
+          },
           "events": {
             "title": "Events",
             "type": "boolean"
@@ -3063,9 +5311,124 @@
           "coefficient",
           "actions",
           "events",
+          "documents",
           "google_login"
         ],
         "title": "FeatureFlagsOut",
+        "type": "object"
+      },
+      "FileHit": {
+        "additionalProperties": false,
+        "properties": {
+          "document_kind": {
+            "enum": [
+              "pdf",
+              "image",
+              "video",
+              "document",
+              "spreadsheet",
+              "presentation",
+              "text"
+            ],
+            "title": "Document Kind",
+            "type": "string"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchExcerpt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "folder_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "file",
+            "default": "file",
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentFolderRef"
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "excerpt",
+          "document_kind",
+          "folder_id",
+          "location"
+        ],
+        "title": "FileHit",
+        "type": "object"
+      },
+      "FolderHit": {
+        "additionalProperties": false,
+        "properties": {
+          "excerpt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchExcerpt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "folder",
+            "default": "folder",
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentFolderRef"
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "excerpt",
+          "location"
+        ],
+        "title": "FolderHit",
         "type": "object"
       },
       "GeneralSettings": {
@@ -3216,27 +5579,6 @@
         "title": "ImportOut",
         "type": "object"
       },
-      "LoginIn": {
-        "additionalProperties": false,
-        "properties": {
-          "password": {
-            "maxLength": 1000,
-            "title": "Password",
-            "type": "string"
-          },
-          "username": {
-            "maxLength": 150,
-            "title": "Username",
-            "type": "string"
-          }
-        },
-        "required": [
-          "username",
-          "password"
-        ],
-        "title": "LoginIn",
-        "type": "object"
-      },
       "MerchantBreakdown": {
         "additionalProperties": false,
         "properties": {
@@ -3299,6 +5641,62 @@
         "title": "MonthlyTotal",
         "type": "object"
       },
+      "NeighborHit": {
+        "additionalProperties": false,
+        "properties": {
+          "dwelling": {
+            "title": "Dwelling",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchExcerpt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_president": {
+            "title": "Is President",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "neighbor",
+            "default": "neighbor",
+            "title": "Kind",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "excerpt",
+          "email",
+          "phone",
+          "dwelling",
+          "is_president"
+        ],
+        "title": "NeighborHit",
+        "type": "object"
+      },
       "NeighborOut": {
         "additionalProperties": false,
         "properties": {
@@ -3331,6 +5729,147 @@
           "is_president"
         ],
         "title": "NeighborOut",
+        "type": "object"
+      },
+      "NotificationKindOut": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "statement_missing",
+              "accounts_ready",
+              "action_changes",
+              "action_comments",
+              "event_changes",
+              "event_reminder"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "enabled"
+        ],
+        "title": "NotificationKindOut",
+        "type": "object"
+      },
+      "NotificationOut": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "statement_missing",
+              "accounts_ready",
+              "action_changes",
+              "action_comments",
+              "event_changes",
+              "event_reminder"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Params",
+            "type": "object"
+          },
+          "read": {
+            "title": "Read",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "params",
+          "link",
+          "created_at",
+          "read"
+        ],
+        "title": "NotificationOut",
+        "type": "object"
+      },
+      "NotificationPreferenceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "statement_missing",
+              "accounts_ready",
+              "action_changes",
+              "action_comments",
+              "event_changes",
+              "event_reminder"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "enabled"
+        ],
+        "title": "NotificationPreferenceIn",
+        "type": "object"
+      },
+      "NotificationsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationKindOut"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kinds",
+          "today",
+          "unread",
+          "items"
+        ],
+        "title": "NotificationsOut",
         "type": "object"
       },
       "PresidencyIn": {
@@ -3642,6 +6181,11 @@
       "ProfileOut": {
         "additionalProperties": false,
         "properties": {
+          "administrator": {
+            "default": false,
+            "title": "Administrator",
+            "type": "boolean"
+          },
           "coefficient": {
             "anyOf": [
               {
@@ -3655,13 +6199,27 @@
             "title": "Coefficient"
           },
           "dwelling_id": {
-            "minimum": 1.0,
-            "title": "Dwelling Id",
-            "type": "integer"
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dwelling Id"
           },
           "dwelling_label": {
-            "title": "Dwelling Label",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dwelling Label"
           },
           "email": {
             "format": "email",
@@ -3713,7 +6271,6 @@
         "required": [
           "email",
           "name",
-          "dwelling_id",
           "id",
           "version",
           "dwelling_label",
@@ -3723,6 +6280,90 @@
           "google_linked"
         ],
         "title": "ProfileOut",
+        "type": "object"
+      },
+      "PushConfigOut": {
+        "additionalProperties": false,
+        "properties": {
+          "public_key": {
+            "title": "Public Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_key"
+        ],
+        "title": "PushConfigOut",
+        "type": "object"
+      },
+      "PushEndpointIn": {
+        "additionalProperties": false,
+        "properties": {
+          "endpoint": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Endpoint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint"
+        ],
+        "title": "PushEndpointIn",
+        "type": "object"
+      },
+      "PushKeysIn": {
+        "additionalProperties": false,
+        "properties": {
+          "auth": {
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+={0,2}$",
+            "title": "Auth",
+            "type": "string"
+          },
+          "p256dh": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+={0,2}$",
+            "title": "P256Dh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "title": "PushKeysIn",
+        "type": "object"
+      },
+      "PushSubscriptionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "endpoint": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/PushKeysIn"
+          },
+          "locale": {
+            "enum": [
+              "en",
+              "es"
+            ],
+            "title": "Locale",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys",
+          "locale"
+        ],
+        "title": "PushSubscriptionIn",
         "type": "object"
       },
       "RecoveryOut": {
@@ -3750,6 +6391,14 @@
           },
           "active_files": {
             "title": "Active Files",
+            "type": "integer"
+          },
+          "image_bytes": {
+            "title": "Image Bytes",
+            "type": "integer"
+          },
+          "image_files": {
+            "title": "Image Files",
             "type": "integer"
           },
           "name": {
@@ -3783,6 +6432,8 @@
           "withdrawn_bytes",
           "active_files",
           "withdrawn_files",
+          "image_bytes",
+          "image_files",
           "user_id",
           "name",
           "account_deleted",
@@ -4234,6 +6885,187 @@
         "title": "RuleOut",
         "type": "object"
       },
+      "SearchCount": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "action",
+              "event",
+              "folder",
+              "file",
+              "neighbor",
+              "contact",
+              "transaction"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "total"
+        ],
+        "title": "SearchCount",
+        "type": "object"
+      },
+      "SearchExcerpt": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "enum": [
+              "description",
+              "labels",
+              "comment",
+              "attachment",
+              "notes",
+              "tags",
+              "text"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "source"
+        ],
+        "title": "SearchExcerpt",
+        "type": "object"
+      },
+      "SearchOut": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "action": "#/components/schemas/ActionHit",
+                  "contact": "#/components/schemas/ContactHit",
+                  "event": "#/components/schemas/EventHit",
+                  "file": "#/components/schemas/FileHit",
+                  "folder": "#/components/schemas/FolderHit",
+                  "neighbor": "#/components/schemas/NeighborHit",
+                  "transaction": "#/components/schemas/TransactionHit"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ActionHit"
+                },
+                {
+                  "$ref": "#/components/schemas/EventHit"
+                },
+                {
+                  "$ref": "#/components/schemas/FolderHit"
+                },
+                {
+                  "$ref": "#/components/schemas/FileHit"
+                },
+                {
+                  "$ref": "#/components/schemas/NeighborHit"
+                },
+                {
+                  "$ref": "#/components/schemas/ContactHit"
+                },
+                {
+                  "$ref": "#/components/schemas/TransactionHit"
+                }
+              ]
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "more"
+        ],
+        "title": "SearchOut",
+        "type": "object"
+      },
+      "SearchResultsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "items": {
+              "$ref": "#/components/schemas/SearchCount"
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "action": "#/components/schemas/ActionHit",
+                  "contact": "#/components/schemas/ContactHit",
+                  "event": "#/components/schemas/EventHit",
+                  "file": "#/components/schemas/FileHit",
+                  "folder": "#/components/schemas/FolderHit",
+                  "neighbor": "#/components/schemas/NeighborHit",
+                  "transaction": "#/components/schemas/TransactionHit"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ActionHit"
+                },
+                {
+                  "$ref": "#/components/schemas/EventHit"
+                },
+                {
+                  "$ref": "#/components/schemas/FolderHit"
+                },
+                {
+                  "$ref": "#/components/schemas/FileHit"
+                },
+                {
+                  "$ref": "#/components/schemas/NeighborHit"
+                },
+                {
+                  "$ref": "#/components/schemas/ContactHit"
+                },
+                {
+                  "$ref": "#/components/schemas/TransactionHit"
+                }
+              ]
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "counts",
+          "items",
+          "page",
+          "pages"
+        ],
+        "title": "SearchResultsOut",
+        "type": "object"
+      },
       "SetPasswordIn": {
         "additionalProperties": false,
         "properties": {
@@ -4258,6 +7090,50 @@
         "title": "SetPasswordIn",
         "type": "object"
       },
+      "SetupIn": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "format": "email",
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 72,
+            "minLength": 10,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password",
+          "email",
+          "name"
+        ],
+        "title": "SetupIn",
+        "type": "object"
+      },
+      "SetupOut": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "SetupOut",
+        "type": "object"
+      },
       "StorageOut": {
         "additionalProperties": false,
         "properties": {
@@ -4269,6 +7145,9 @@
           },
           "disk": {
             "$ref": "#/components/schemas/DiskSpaceOut"
+          },
+          "documents": {
+            "$ref": "#/components/schemas/DocumentStorageOut"
           },
           "resident_quota_bytes": {
             "title": "Resident Quota Bytes",
@@ -4287,7 +7166,8 @@
           "administrator",
           "residents",
           "resident_quota_bytes",
-          "disk"
+          "disk",
+          "documents"
         ],
         "title": "StorageOut",
         "type": "object"
@@ -4301,6 +7181,14 @@
           },
           "active_files": {
             "title": "Active Files",
+            "type": "integer"
+          },
+          "image_bytes": {
+            "title": "Image Bytes",
+            "type": "integer"
+          },
+          "image_files": {
+            "title": "Image Files",
             "type": "integer"
           },
           "stored_bytes": {
@@ -4321,7 +7209,9 @@
           "active_bytes",
           "withdrawn_bytes",
           "active_files",
-          "withdrawn_files"
+          "withdrawn_files",
+          "image_bytes",
+          "image_files"
         ],
         "title": "StorageUsageOut",
         "type": "object"
@@ -4436,6 +7326,242 @@
           "items"
         ],
         "title": "StoredAttachmentPage",
+        "type": "object"
+      },
+      "StoredDocumentVersionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/ActorOut"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "document_name": {
+            "title": "Document Name",
+            "type": "string"
+          },
+          "extension": {
+            "title": "Extension",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "previewable": {
+            "title": "Previewable",
+            "type": "boolean"
+          },
+          "purged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purged At"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "extension",
+          "media_type",
+          "size",
+          "sha256",
+          "author",
+          "created_at",
+          "purged_at",
+          "document_id",
+          "document_name",
+          "location",
+          "previewable"
+        ],
+        "title": "StoredDocumentVersionOut",
+        "type": "object"
+      },
+      "StoredDocumentVersionPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StoredDocumentVersionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pages",
+          "items"
+        ],
+        "title": "StoredDocumentVersionPage",
+        "type": "object"
+      },
+      "StoredImageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/ActionActorOut"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "media_type": {
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "image/gif",
+              "image/webp"
+            ],
+            "title": "Media Type",
+            "type": "string"
+          },
+          "purged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purged At"
+          },
+          "scope": {
+            "enum": [
+              "actions",
+              "events"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "filename",
+          "media_type",
+          "size",
+          "width",
+          "height",
+          "created_at",
+          "scope",
+          "sha256",
+          "author",
+          "purged_at"
+        ],
+        "title": "StoredImageOut",
+        "type": "object"
+      },
+      "StoredImagePage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StoredImageOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pages",
+          "items"
+        ],
+        "title": "StoredImagePage",
         "type": "object"
       },
       "SummaryOut": {
@@ -4576,6 +7702,59 @@
         "title": "TagIn",
         "type": "object"
       },
+      "TransactionHit": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "booking_date": {
+            "format": "date",
+            "title": "Booking Date",
+            "type": "string"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchExcerpt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "transaction",
+            "default": "transaction",
+            "title": "Kind",
+            "type": "string"
+          },
+          "merchant": {
+            "title": "Merchant",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "excerpt",
+          "booking_date",
+          "amount",
+          "merchant"
+        ],
+        "title": "TransactionHit",
+        "type": "object"
+      },
       "TransactionOut": {
         "additionalProperties": false,
         "properties": {
@@ -4689,6 +7868,11 @@
       "UserAuthOut": {
         "additionalProperties": false,
         "properties": {
+          "administrator": {
+            "default": false,
+            "title": "Administrator",
+            "type": "boolean"
+          },
           "authenticated": {
             "title": "Authenticated",
             "type": "boolean"
@@ -4726,21 +7910,6 @@
               }
             ],
             "title": "Expires At"
-          },
-          "kind": {
-            "anyOf": [
-              {
-                "enum": [
-                  "resident",
-                  "administrator"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Kind"
           },
           "name": {
             "anyOf": [
@@ -4796,10 +7965,22 @@
       "UserEdit": {
         "additionalProperties": false,
         "properties": {
+          "administrator": {
+            "default": false,
+            "title": "Administrator",
+            "type": "boolean"
+          },
           "dwelling_id": {
-            "minimum": 1.0,
-            "title": "Dwelling Id",
-            "type": "integer"
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dwelling Id"
           },
           "email": {
             "format": "email",
@@ -4828,7 +8009,6 @@
         "required": [
           "email",
           "name",
-          "dwelling_id",
           "version"
         ],
         "title": "UserEdit",
@@ -4837,10 +8017,22 @@
       "UserIn": {
         "additionalProperties": false,
         "properties": {
+          "administrator": {
+            "default": false,
+            "title": "Administrator",
+            "type": "boolean"
+          },
           "dwelling_id": {
-            "minimum": 1.0,
-            "title": "Dwelling Id",
-            "type": "integer"
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dwelling Id"
           },
           "email": {
             "format": "email",
@@ -4863,8 +8055,7 @@
         },
         "required": [
           "email",
-          "name",
-          "dwelling_id"
+          "name"
         ],
         "title": "UserIn",
         "type": "object"
@@ -4894,6 +8085,11 @@
       "UserOut": {
         "additionalProperties": false,
         "properties": {
+          "administrator": {
+            "default": false,
+            "title": "Administrator",
+            "type": "boolean"
+          },
           "coefficient": {
             "anyOf": [
               {
@@ -4907,13 +8103,27 @@
             "title": "Coefficient"
           },
           "dwelling_id": {
-            "minimum": 1.0,
-            "title": "Dwelling Id",
-            "type": "integer"
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dwelling Id"
           },
           "dwelling_label": {
-            "title": "Dwelling Label",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dwelling Label"
           },
           "email": {
             "format": "email",
@@ -5009,7 +8219,6 @@
         "required": [
           "email",
           "name",
-          "dwelling_id",
           "id",
           "version",
           "status",
@@ -5117,6 +8326,51 @@
           "build_date"
         ],
         "title": "VersionOut",
+        "type": "object"
+      },
+      "WhatsNewOut": {
+        "additionalProperties": false,
+        "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen"
+          }
+        },
+        "required": [
+          "seen"
+        ],
+        "title": "WhatsNewOut",
+        "type": "object"
+      },
+      "WhatsNewSeenIn": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "maxLength": 80,
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}-[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "WhatsNewSeenIn",
         "type": "object"
       }
     }
@@ -5256,6 +8510,83 @@
           }
         },
         "summary": "Board",
+        "tags": [
+          "Community actions"
+        ]
+      }
+    },
+    "/api/actions/images": {
+      "post": {
+        "operationId": "upload_action_image_api_actions_images_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_action_image_api_actions_images_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityImageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Action Image",
+        "tags": [
+          "Community actions"
+        ]
+      }
+    },
+    "/api/actions/images/{image_id}": {
+      "get": {
+        "operationId": "action_image_api_actions_images__image_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Image Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Action Image",
         "tags": [
           "Community actions"
         ]
@@ -6552,82 +9883,6 @@
         ]
       }
     },
-    "/api/admin/auth/login": {
-      "post": {
-        "operationId": "login_api_admin_auth_login_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LoginIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Login",
-        "tags": [
-          "Administrator authentication"
-        ]
-      }
-    },
-    "/api/admin/auth/logout": {
-      "post": {
-        "operationId": "logout_api_admin_auth_logout_post",
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Logout",
-        "tags": [
-          "Administrator authentication"
-        ]
-      }
-    },
-    "/api/admin/auth/session": {
-      "get": {
-        "operationId": "current_session_api_admin_auth_session_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Current Session",
-        "tags": [
-          "Administrator authentication"
-        ]
-      }
-    },
     "/api/admin/catalog/{kind}": {
       "post": {
         "operationId": "create_catalog_api_admin_catalog__kind__post",
@@ -7037,6 +10292,507 @@
         ]
       }
     },
+    "/api/admin/documents/deleted": {
+      "get": {
+        "description": "What was deleted and administrators can still restore or purge, newest first.",
+        "operationId": "deleted_documents_api_admin_documents_deleted_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDeletionPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Deleted Documents",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/admin/documents/deletions/{deletion_id}/purge": {
+      "post": {
+        "description": "Delete the files of everything deleted together, for good; records and history remain.",
+        "operationId": "purge_deletion_api_admin_documents_deletions__deletion_id__purge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deletion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deletion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Purge Deletion",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/admin/documents/deletions/{deletion_id}/restore": {
+      "post": {
+        "description": "Bring back everything deleted together, where it was, or at the top level if that folder\nis gone; a name already in use gets a number.",
+        "operationId": "restore_deletion_api_admin_documents_deletions__deletion_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deletion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deletion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Deletion",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/admin/documents/files/{document_id}": {
+      "get": {
+        "operationId": "admin_file_details_api_admin_documents_files__document_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentInfoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin File Details",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/admin/documents/files/{document_id}/history": {
+      "get": {
+        "operationId": "admin_file_history_api_admin_documents_files__document_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Document Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentHistoryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin File History",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/admin/documents/folders/{folder_id}/history": {
+      "get": {
+        "operationId": "admin_folder_history_api_admin_documents_folders__folder_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "folder_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Folder Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentHistoryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Folder History",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/admin/documents/text": {
+      "get": {
+        "operationId": "reading_summary_api_admin_documents_text_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentTextSummaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reading Summary",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/admin/documents/text/files": {
+      "get": {
+        "description": "The files whose text is read, by state: those waiting in the order they will be read, the\nothers the latest read first.",
+        "operationId": "reading_files_api_admin_documents_text_files_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "pending",
+                "failed",
+                "empty",
+                "partial",
+                "ocr",
+                "text"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentTextFilePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reading Files",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/admin/documents/text/files/{document_id}/read": {
+      "post": {
+        "description": "Read a file again, after a failure or to check it; one waiting already keeps its place.",
+        "operationId": "read_again_api_admin_documents_text_files__document_id__read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentTextFileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Again",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/admin/documents/text/retry": {
+      "post": {
+        "description": "Read again every file that could not be read.",
+        "operationId": "retry_failed_api_admin_documents_text_retry_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentTextQueueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Retry Failed",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/admin/documents/versions/{version_id}/download": {
+      "get": {
+        "operationId": "admin_download_version_api_admin_documents_versions__version_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Download Version",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/admin/documents/versions/{version_id}/preview": {
+      "get": {
+        "operationId": "admin_preview_version_api_admin_documents_versions__version_id__preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Preview Version",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
     "/api/admin/dwellings": {
       "get": {
         "operationId": "dwellings_api_admin_dwellings_get",
@@ -7058,7 +10814,7 @@
         },
         "summary": "Dwellings",
         "tags": [
-          "Residents"
+          "Users"
         ]
       },
       "post": {
@@ -7097,7 +10853,7 @@
         },
         "summary": "Create Dwelling",
         "tags": [
-          "Residents"
+          "Users"
         ]
       }
     },
@@ -7138,7 +10894,7 @@
         },
         "summary": "Update Dwelling Layout",
         "tags": [
-          "Residents"
+          "Users"
         ]
       }
     },
@@ -7190,7 +10946,7 @@
         },
         "summary": "Edit Dwelling",
         "tags": [
-          "Residents"
+          "Users"
         ]
       }
     },
@@ -7454,7 +11210,7 @@
         },
         "summary": "Read Presidency",
         "tags": [
-          "Residents"
+          "Users"
         ]
       },
       "put": {
@@ -7493,7 +11249,7 @@
         },
         "summary": "Update Presidency",
         "tags": [
-          "Residents"
+          "Users"
         ]
       }
     },
@@ -7728,6 +11484,67 @@
         ]
       }
     },
+    "/api/admin/settings/documents": {
+      "get": {
+        "operationId": "read_document_settings_api_admin_settings_documents_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Document Settings",
+        "tags": [
+          "Shared documents"
+        ]
+      },
+      "patch": {
+        "description": "Change only the settings sent; the limits apply to the next uploads and checks.",
+        "operationId": "update_document_settings_api_admin_settings_documents_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentSettingsEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Document Settings",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
     "/api/admin/settings/features/{feature}": {
       "patch": {
         "operationId": "update_feature_flag_api_admin_settings_features__feature__patch",
@@ -7740,7 +11557,8 @@
               "enum": [
                 "coefficient",
                 "actions",
-                "events"
+                "events",
+                "documents"
               ],
               "title": "Feature",
               "type": "string"
@@ -7998,6 +11816,78 @@
         ]
       }
     },
+    "/api/admin/storage/attachments/{attachment_id}/download": {
+      "get": {
+        "operationId": "download_stored_pdf_api_admin_storage_attachments__attachment_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attachment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Stored Pdf",
+        "tags": [
+          "Storage"
+        ]
+      }
+    },
+    "/api/admin/storage/attachments/{attachment_id}/preview": {
+      "get": {
+        "operationId": "preview_stored_pdf_api_admin_storage_attachments__attachment_id__preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attachment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Stored Pdf",
+        "tags": [
+          "Storage"
+        ]
+      }
+    },
     "/api/admin/storage/attachments/{attachment_id}/purge": {
       "post": {
         "operationId": "purge_attachment_api_admin_storage_attachments__attachment_id__purge_post",
@@ -8051,6 +11941,240 @@
         ]
       }
     },
+    "/api/admin/storage/document-versions": {
+      "get": {
+        "operationId": "previous_document_versions_api_admin_storage_document_versions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredDocumentVersionPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Previous Document Versions",
+        "tags": [
+          "Storage"
+        ]
+      }
+    },
+    "/api/admin/storage/document-versions/{version_id}/purge": {
+      "post": {
+        "operationId": "purge_document_version_api_admin_storage_document_versions__version_id__purge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredDocumentVersionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Purge Document Version",
+        "tags": [
+          "Storage"
+        ]
+      }
+    },
+    "/api/admin/storage/images": {
+      "get": {
+        "operationId": "stored_images_api_admin_storage_images_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredImagePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stored Images",
+        "tags": [
+          "Storage"
+        ]
+      }
+    },
+    "/api/admin/storage/images/{image_id}/file": {
+      "get": {
+        "operationId": "stored_image_file_api_admin_storage_images__image_id__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Image Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stored Image File",
+        "tags": [
+          "Storage"
+        ]
+      }
+    },
+    "/api/admin/storage/images/{image_id}/purge": {
+      "post": {
+        "operationId": "purge_image_api_admin_storage_images__image_id__purge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Image Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredImageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Purge Image",
+        "tags": [
+          "Storage"
+        ]
+      }
+    },
     "/api/admin/storage/withdrawn": {
       "get": {
         "operationId": "withdrawn_attachments_api_admin_storage_withdrawn_get",
@@ -8069,34 +12193,13 @@
           },
           {
             "in": "query",
-            "name": "sort",
+            "name": "q",
             "required": false,
             "schema": {
-              "default": "largest",
-              "enum": [
-                "largest",
-                "oldest"
-              ],
-              "title": "Sort",
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "user_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 2147483647,
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "User Id"
             }
           }
         ],
@@ -8201,7 +12304,7 @@
         },
         "summary": "Users",
         "tags": [
-          "Residents"
+          "Users"
         ]
       },
       "post": {
@@ -8240,7 +12343,7 @@
         },
         "summary": "Invite User",
         "tags": [
-          "Residents"
+          "Users"
         ]
       }
     },
@@ -8285,7 +12388,7 @@
         },
         "summary": "Delete User",
         "tags": [
-          "Residents"
+          "Users"
         ]
       },
       "patch": {
@@ -8335,7 +12438,7 @@
         },
         "summary": "Edit User",
         "tags": [
-          "Residents"
+          "Users"
         ]
       }
     },
@@ -8387,7 +12490,7 @@
         },
         "summary": "Resend Invitation",
         "tags": [
-          "Residents"
+          "Users"
         ]
       }
     },
@@ -8439,7 +12542,7 @@
         },
         "summary": "Change Status",
         "tags": [
-          "Residents"
+          "Users"
         ]
       }
     },
@@ -8634,7 +12737,7 @@
     },
     "/api/auth/login": {
       "post": {
-        "operationId": "user_login_api_auth_login_post",
+        "operationId": "login_api_auth_login_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -8667,23 +12770,23 @@
             "description": "Validation Error"
           }
         },
-        "summary": "User Login",
+        "summary": "Login",
         "tags": [
-          "Resident authentication"
+          "Authentication"
         ]
       }
     },
     "/api/auth/logout": {
       "post": {
-        "operationId": "user_logout_api_auth_logout_post",
+        "operationId": "logout_api_auth_logout_post",
         "responses": {
           "204": {
             "description": "Successful Response"
           }
         },
-        "summary": "User Logout",
+        "summary": "Logout",
         "tags": [
-          "Resident authentication"
+          "Authentication"
         ]
       }
     },
@@ -8704,7 +12807,7 @@
         },
         "summary": "Profile",
         "tags": [
-          "Resident profile"
+          "Profile"
         ]
       },
       "patch": {
@@ -8743,7 +12846,7 @@
         },
         "summary": "Edit Profile",
         "tags": [
-          "Resident profile"
+          "Profile"
         ]
       }
     },
@@ -8777,7 +12880,7 @@
         },
         "summary": "Change Password",
         "tags": [
-          "Resident profile"
+          "Profile"
         ]
       }
     },
@@ -8791,7 +12894,7 @@
         },
         "summary": "Close All Sessions",
         "tags": [
-          "Resident profile"
+          "Profile"
         ]
       }
     },
@@ -8831,7 +12934,7 @@
     },
     "/api/auth/session": {
       "get": {
-        "operationId": "current_reader_session_api_auth_session_get",
+        "operationId": "current_session_api_auth_session_get",
         "responses": {
           "200": {
             "content": {
@@ -8844,9 +12947,70 @@
             "description": "Successful Response"
           }
         },
-        "summary": "Current Reader Session",
+        "summary": "Current Session",
         "tags": [
-          "Resident authentication"
+          "Authentication"
+        ]
+      }
+    },
+    "/api/auth/setup": {
+      "get": {
+        "operationId": "setup_status_api_auth_setup_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Setup Status",
+        "tags": [
+          "Authentication"
+        ]
+      },
+      "post": {
+        "description": "First run: the first visitor of a new installation creates the administration account,\nwith no dwelling, and is signed in.",
+        "operationId": "setup_api_auth_setup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserAuthOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Setup",
+        "tags": [
+          "Authentication"
         ]
       }
     },
@@ -9351,6 +13515,950 @@
         ]
       }
     },
+    "/api/documents/archive": {
+      "get": {
+        "description": "A folder, several folders or a selection, as one ZIP that keeps the folder structure.",
+        "operationId": "archive_api_documents_archive_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "folder",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "integer"
+              },
+              "title": "Folder",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "file",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "integer"
+              },
+              "title": "File",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/documents/browse": {
+      "get": {
+        "operationId": "browse_api_documents_browse_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "folder",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2147483647,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Folder"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentBrowseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Browse",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/documents/files/{document_id}": {
+      "delete": {
+        "operationId": "delete_file_api_documents_files__document_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete File",
+        "tags": [
+          "Shared documents"
+        ]
+      },
+      "get": {
+        "operationId": "file_details_api_documents_files__document_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentInfoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "File Details",
+        "tags": [
+          "Shared documents"
+        ]
+      },
+      "patch": {
+        "operationId": "edit_file_api_documents_files__document_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentItemEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit File",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/documents/files/{document_id}/history": {
+      "get": {
+        "operationId": "file_history_api_documents_files__document_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Document Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentHistoryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "File History",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/documents/folders": {
+      "get": {
+        "operationId": "folder_tree_api_documents_folders_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentTreeFolderOut"
+                  },
+                  "title": "Response Folder Tree Api Documents Folders Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Folder Tree",
+        "tags": [
+          "Shared documents"
+        ]
+      },
+      "post": {
+        "operationId": "create_folder_api_documents_folders_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentFolderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentFolderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Folder",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/documents/folders/{folder_id}": {
+      "delete": {
+        "operationId": "delete_folder_api_documents_folders__folder_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "folder_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Folder Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Folder",
+        "tags": [
+          "Shared documents"
+        ]
+      },
+      "get": {
+        "operationId": "folder_details_api_documents_folders__folder_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "folder_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Folder Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentFolderInfoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Folder Details",
+        "tags": [
+          "Shared documents"
+        ]
+      },
+      "patch": {
+        "operationId": "edit_folder_api_documents_folders__folder_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "folder_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Folder Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentItemEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentFolderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Folder",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/documents/folders/{folder_id}/history": {
+      "get": {
+        "operationId": "folder_history_api_documents_folders__folder_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "folder_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Folder Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentHistoryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Folder History",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/documents/search": {
+      "get": {
+        "description": "Folders and files anywhere in Documents whose name contains the text, ignoring case and\naccents, and then the files whose text contains it, with the words around the first place.",
+        "operationId": "search_api_documents_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "name",
+              "enum": [
+                "name",
+                "modified",
+                "size"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSearchPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/documents/uploads": {
+      "post": {
+        "description": "Start an upload (or find the one already started with this ID); chunks follow.",
+        "operationId": "create_upload_api_documents_uploads_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentUploadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentUploadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Upload",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/documents/uploads/{upload_id}": {
+      "delete": {
+        "operationId": "cancel_upload_api_documents_uploads__upload_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Upload",
+        "tags": [
+          "Shared documents"
+        ]
+      },
+      "get": {
+        "description": "How much of an upload arrived, to resume it after an interruption.",
+        "operationId": "upload_status_api_documents_uploads__upload_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentUploadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Status",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/documents/uploads/{upload_id}/complete": {
+      "post": {
+        "description": "Check the received file and add it as a new document or a new version.",
+        "operationId": "complete_upload_api_documents_uploads__upload_id__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Complete Upload",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/documents/uploads/{upload_id}/content": {
+      "put": {
+        "description": "The next bytes of an upload, at most 4 MiB, starting where the received ones end.",
+        "operationId": "upload_chunk_api_documents_uploads__upload_id__content_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentUploadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Chunk",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/documents/versions/{version_id}/download": {
+      "get": {
+        "operationId": "download_version_api_documents_versions__version_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Version",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
+    "/api/documents/versions/{version_id}/preview": {
+      "get": {
+        "operationId": "preview_version_api_documents_versions__version_id__preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Version",
+        "tags": [
+          "Shared documents"
+        ]
+      }
+    },
     "/api/events": {
       "get": {
         "operationId": "events_api_events_get",
@@ -9592,6 +14700,83 @@
           }
         },
         "summary": "Configuration",
+        "tags": [
+          "Community events"
+        ]
+      }
+    },
+    "/api/events/images": {
+      "post": {
+        "operationId": "upload_event_image_api_events_images_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_event_image_api_events_images_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityImageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Event Image",
+        "tags": [
+          "Community events"
+        ]
+      }
+    },
+    "/api/events/images/{image_id}": {
+      "get": {
+        "operationId": "event_image_api_events_images__image_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Image Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Event Image",
         "tags": [
           "Community events"
         ]
@@ -9950,6 +15135,398 @@
         "tags": [
           "Finance",
           "Neighbors"
+        ]
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "operationId": "notifications_api_notifications_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Notifications",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/notifications/preferences": {
+      "patch": {
+        "description": "Turn a kind on or off for the account (the bell and every device).",
+        "operationId": "choose_api_notifications_preferences_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationPreferenceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/notifications/read-all": {
+      "post": {
+        "description": "Mark every notification under the bell as read.",
+        "operationId": "read_all_api_notifications_read_all_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read All",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/notifications/{notification_id}/dismiss": {
+      "post": {
+        "description": "Hide a notification until it has news; its push messages still waiting are not sent.",
+        "operationId": "dismiss_api_notifications__notification_id__dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Notification Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/notifications/{notification_id}/read": {
+      "post": {
+        "operationId": "read_api_notifications__notification_id__read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Notification Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/push": {
+      "get": {
+        "operationId": "push_config_api_push_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushConfigOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Push Config",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/push/subscription": {
+      "put": {
+        "description": "Register this device for the account's notifications, or refresh its registration. An\naddress another account registered becomes this one's (someone else signed in there), without\nwhat was waiting for the other. 422 ``push_service_unsupported``: the browser uses a push\nservice Juntia does not send to.",
+        "operationId": "subscribe_api_push_subscription_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscriptionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Subscribe",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/push/unsubscribe": {
+      "post": {
+        "description": "Stop the notifications of this device (nothing happens unless the account registered it).",
+        "operationId": "unsubscribe_api_push_unsubscribe_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushEndpointIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unsubscribe",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/search": {
+      "get": {
+        "description": "What contains every word of `q`: a few items of each kind, the best matches first.",
+        "operationId": "search_api_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search",
+        "tags": [
+          "Search"
+        ]
+      }
+    },
+    "/api/search/results": {
+      "get": {
+        "description": "Everything that contains every word of `q`, for the page of results: how many items of\neach kind match, and the best few of each kind or, for one kind, a page of its items.",
+        "operationId": "search_results_api_search_results_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "action",
+                    "event",
+                    "folder",
+                    "file",
+                    "neighbor",
+                    "contact",
+                    "transaction"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResultsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Results",
+        "tags": [
+          "Search"
         ]
       }
     },
@@ -10446,6 +16023,69 @@
           }
         },
         "summary": "Version"
+      }
+    },
+    "/api/whats-new": {
+      "get": {
+        "operationId": "whats_new_api_whats_new_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsNewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Whats New",
+        "tags": [
+          "What's new"
+        ]
+      }
+    },
+    "/api/whats-new/seen": {
+      "post": {
+        "description": "Add ``ids`` to the notes the account has read (ids already there change nothing).",
+        "operationId": "mark_seen_api_whats_new_seen_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatsNewSeenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsNewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Seen",
+        "tags": [
+          "What's new"
+        ]
       }
     },
     "/health": {

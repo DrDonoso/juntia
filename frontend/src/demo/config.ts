@@ -8,17 +8,17 @@
  */
 export const IS_DEMO: boolean = import.meta.env.VITE_DEMO === '1'
 
-/** Username of the demo administrator (shown on the /admin sign-in screen: not a secret). */
-export const DEMO_ADMIN_USERNAME = 'demo'
-
-/** Password of the demo administrator and of every active neighbor of the demo. */
+/**
+ * Password of every active account of the demo, the administrator's included (shown on the sign-in
+ * screen: not a secret).
+ */
 export const DEMO_PASSWORD = 'demo'
 
 /** Seed of the synthetic data: the same day always gives the same demo. */
 export const DEMO_SEED = 20261029
 
 /** Hours a demo session lasts, like the backend's default `SESSION_HOURS`. */
-export const DEMO_SESSION_HOURS = 12
+export const DEMO_SESSION_HOURS = 168
 
 /** Source code of Juntia, linked from the demo banner. */
 export const DEMO_REPOSITORY_URL = 'https://github.com/DrDonoso/juntia'

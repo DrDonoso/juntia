@@ -9,6 +9,7 @@ const paths = {
   menu: <path d="M4 6.6h16M4 12h16M4 17.4h16" />,
   close: <path d="M6.2 6.2 17.8 17.8M17.8 6.2 6.2 17.8" />,
   check: <path d="M4.8 12.6 9.6 17.4 19.2 6.8" />,
+  plus: <path d="M12 5v14M5 12h14" />,
   upload: <><path d="M12 15.6V4.4" /><path d="M7.6 8.8 12 4.4l4.4 4.4" /><path d="M4.4 17v2.4a1.2 1.2 0 0 0 1.2 1.2h12.8a1.2 1.2 0 0 0 1.2-1.2V17" /></>,
   download: <><path d="M12 3v12m-4-4 4 4 4-4" /><path d="M4 17v3h16v-3" /></>,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 11h18M7 15h2M13 15h2M7 18h2" /></>,
@@ -35,9 +36,33 @@ const paths = {
   sort: <path d="M8 19.6V4.4m-4 4 4-4 4 4M16 4.4v15.2m-4-4 4 4 4-4" />,
   grip: <path d="M9 5h.02M15 5h.02M9 12h.02M15 12h.02M9 19h.02M15 19h.02" />,
   globe: <><circle cx="12" cy="12" r="8.6" /><path d="M3.4 12h17.2" /><path d="M12 3.4c2.3 2.3 3.5 5.3 3.5 8.6s-1.2 6.3-3.5 8.6c-2.3-2.3-3.5-5.3-3.5-8.6S9.7 5.7 12 3.4Z" /></>,
+  // Shared documents: folders, file kinds and their menu.
+  folder: <path d="M3.4 6.4a1.6 1.6 0 0 1 1.6-1.6h4.1l2.1 2.4h7.8a1.6 1.6 0 0 1 1.6 1.6v9.4a1.6 1.6 0 0 1-1.6 1.6H5a1.6 1.6 0 0 1-1.6-1.6Z" />,
+  'folder-plus': <><path d="M3.4 6.4a1.6 1.6 0 0 1 1.6-1.6h4.1l2.1 2.4h7.8a1.6 1.6 0 0 1 1.6 1.6v9.4a1.6 1.6 0 0 1-1.6 1.6H5a1.6 1.6 0 0 1-1.6-1.6Z" /><path d="M12 10.6v6M9 13.6h6" /></>,
+  move: <><path d="M3.4 6.4a1.6 1.6 0 0 1 1.6-1.6h4.1l2.1 2.4h7.8a1.6 1.6 0 0 1 1.6 1.6v9.4a1.6 1.6 0 0 1-1.6 1.6H5a1.6 1.6 0 0 1-1.6-1.6Z" /><path d="M8.6 13.6h6.4M12.6 11.2l2.4 2.4-2.4 2.4" /></>,
+  file: <><path d="M13.4 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.6Z" /><path d="M13.4 3v5.6H19" /></>,
+  image: <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8.6" cy="9.6" r="1.8" /><path d="m21 15.6-4.6-4.6L6 20" /></>,
+  video: <><rect x="2.6" y="5.6" width="13.4" height="12.8" rx="2" /><path d="m16 10.2 5.4-3v9.6l-5.4-3Z" /></>,
+  table: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9.4h18M3 14.6h18M9 9.4V20" /></>,
+  presentation: <><rect x="3" y="3.6" width="18" height="12.4" rx="1.6" /><path d="M12 16v4.4M8.4 20.4h7.2" /></>,
+  info: <><circle cx="12" cy="12" r="8.6" /><path d="M12 11v5.4M12 7.8h.02" /></>,
+  history: <><path d="M3.4 12a8.6 8.6 0 1 0 2.5-6.1L3.4 8.4" /><path d="M3.4 3.6v4.8h4.8" /><path d="M12 7.6V12l3 1.8" /></>,
+  'more-vertical': <><circle cx="12" cy="5" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="12" cy="19" r="1" /></>,
+  sparkles: <><path d="M10.4 3.4c.6 4.2 2.1 5.7 6.3 6.3-4.2.6-5.7 2.1-6.3 6.3-.6-4.2-2.1-5.7-6.3-6.3 4.2-.6 5.7-2.1 6.3-6.3Z" /><path d="M18 14.6c.3 1.8.9 2.4 2.7 2.7-1.8.3-2.4.9-2.7 2.7-.3-1.8-.9-2.4-2.7-2.7 1.8-.3 2.4-.9 2.7-2.7Z" /></>,
+  'trending-up': <><path d="M3.4 17.4 9.2 11.6l3.8 3.8 7.6-7.6" /><path d="M15 7.8h5.6v5.6" /></>,
+  search: <><circle cx="10.6" cy="10.6" r="6.6" /><path d="m15.4 15.4 5.2 5.2" /></>,
+  bell: <><path d="M6.2 9.4a5.8 5.8 0 0 1 11.6 0c0 5.6 2.4 7.6 2.4 7.6H3.8s2.4-2 2.4-7.6Z" /><path d="M10.2 20.2a2 2 0 0 0 3.6 0" /></>,
+  alert: <><path d="M10.4 4.2 2.9 17.4a1.8 1.8 0 0 0 1.6 2.7h15a1.8 1.8 0 0 0 1.6-2.7L13.6 4.2a1.8 1.8 0 0 0-3.2 0Z" /><path d="M12 9.4v4.2M12 16.8h.02" /></>,
+  message: <path d="M20.6 11.6a7.9 7.9 0 0 1-8.6 7.8 9.6 9.6 0 0 1-3.6-.7L3.4 20.6l1.4-4.1a7.4 7.4 0 0 1-1.4-4.9 8.2 8.2 0 0 1 8.6-8 8.2 8.2 0 0 1 8.6 8Z" />,
+  clock: <><circle cx="12" cy="12" r="8.6" /><path d="M12 7.4V12l3.2 2" /></>,
 }
 
 export type IconName = keyof typeof paths
+
+/** Whether `name` is one of the icons above (the What's new notes name theirs in JSON). */
+export function isIconName(name: string): name is IconName {
+  return Object.hasOwn(paths, name)
+}
 
 export function Icon({ name, size = 20, className }: { name: IconName; size?: number; className?: string }) {
   return <svg className={className ? `icon ${className}` : 'icon'} viewBox="0 0 24 24" width={size} height={size}

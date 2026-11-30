@@ -1,7 +1,7 @@
 import math
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta, timezone
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Path, Query, Request
@@ -11,8 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 from starlette.responses import Response
 
-from . import event_calendar, queries
-from .auth import DB, mutation_session, reader_session, settings
+from . import event_calendar, notifications, queries
+from .auth import DB, Actor, actor_of, mutation_session, reader_session, settings
 from .config import Language, Settings
 from .contracts import (
     ActorOut,
@@ -28,13 +28,12 @@ from .contracts import (
     EventOut,
     EventPage,
     EventSnapshot,
-    UserAuthOut,
     VersionIn,
 )
 from .db import CommunityAction, CommunityEvent, CommunityEventHistory, aware, utcnow
 from .errors import AppError
 from .query_sql import CALENDAR_EPOCH, contains_text, date_number, fold_sql, fold_text
-from .texts import ServerLanguage, author_name, public_actor
+from .texts import ServerLanguage, author_name
 
 PAGE_SIZE = 20
 ItemId = Annotated[int, Path(ge=1, le=2147483647)]
@@ -215,8 +214,15 @@ def snapshot(value: EventOut) -> EventSnapshot:
     return EventSnapshot.model_validate(value.model_dump(include=set(EventSnapshot.model_fields)))
 
 
+def moved(before: EventSnapshot, after: EventSnapshot) -> bool:
+    """Whether an event changed its date, time or place: news for everyone."""
+    return any(getattr(before, name) != getattr(after, name) for name in (
+        "all_day", "starts_at", "ends_at", "starts_on", "ends_on", "location",
+    ))
+
+
 def record_history(
-    db: AsyncSession, value: CommunityEvent, actor: UserAuthOut,
+    db: AsyncSession, value: CommunityEvent, actor: Actor,
     kind: Literal["created", "updated", "deleted"],
     before: EventSnapshot | None, after: EventSnapshot | None,
 ) -> None:
@@ -226,6 +232,19 @@ def record_history(
         before=before.model_dump(mode="json") if before else None,
         after=after.model_dump(mode="json") if after else None,
     ))
+
+
+def local_start(db: AsyncSession, zone: str) -> ColumnElement[Any]:
+    """When an event starts in the community's time zone, comparable across both schedules."""
+    if db.get_bind().dialect.name == "sqlite":
+        return case(
+            (CommunityEvent.all_day, cast(CommunityEvent.starts_on, Text) + " 00:00:00.000000"),
+            else_=func.juntia_local_datetime(CommunityEvent.starts_at, zone),
+        )
+    return case(
+        (CommunityEvent.all_day, cast(CommunityEvent.starts_on, DateTime)),
+        else_=func.timezone(zone, CommunityEvent.starts_at),
+    )
 
 
 @router.get("/config", response_model=EventConfigOut)
@@ -247,16 +266,7 @@ async def events(
     now = utcnow()
     today = now.astimezone(ZoneInfo(zone)).date()
     where = event_conditions(db, scope, q, action_id, now, today)
-    if db.get_bind().dialect.name == "sqlite":
-        local = case(
-            (CommunityEvent.all_day, cast(CommunityEvent.starts_on, Text) + " 00:00:00.000000"),
-            else_=func.juntia_local_datetime(CommunityEvent.starts_at, zone),
-        )
-    else:
-        local = case(
-            (CommunityEvent.all_day, cast(CommunityEvent.starts_on, DateTime)),
-            else_=func.timezone(zone, CommunityEvent.starts_at),
-        )
+    local = local_start(db, zone)
     order = (local.asc(), CommunityEvent.id.asc()) if scope in ("upcoming", "all") else (
         local.desc(), CommunityEvent.id.desc(),
     )
@@ -379,7 +389,7 @@ async def event(event_id: ItemId, db: DB, language: ServerLanguage) -> EventOut:
 async def create_event(
     body: EventIn, request: Request, db: DB, language: ServerLanguage,
 ) -> EventOut:
-    actor = public_actor(await mutation_session(request, db), language)
+    actor = actor_of(await mutation_session(request, db))
     await require_events_enabled(db)
     value = CommunityEvent(
         author_kind=actor.kind, author_user_id=actor.user_id, author_name=actor.name,
@@ -390,6 +400,7 @@ async def create_event(
     await db.flush()
     record_history(db, value, actor, "created", None,
                    snapshot(await render_event(db, value, links=True, language=language)))
+    await notifications.tell_event(db, settings(request), actor, value, "created")
     await db.commit()
     return await render_event(
         db, value, links=(await queries.feature_flags(db)).actions, language=language,
@@ -400,7 +411,7 @@ async def create_event(
 async def edit_event(
     event_id: ItemId, body: EventEdit, request: Request, db: DB, language: ServerLanguage,
 ) -> EventOut:
-    actor = public_actor(await mutation_session(request, db), language)
+    actor = actor_of(await mutation_session(request, db))
     await require_events_enabled(db)
     value = await get_event(db, event_id, lock=True, active=True)
     if value.version != body.version:
@@ -413,6 +424,9 @@ async def edit_event(
         value.version += 1
         value.updated_at = utcnow()
         record_history(db, value, actor, "updated", before, after)
+        await notifications.tell_event(
+            db, settings(request), actor, value, "changed" if moved(before, after) else None,
+        )
     await db.commit()
     return await render_event(
         db, value, links=(await queries.feature_flags(db)).actions, language=language,
@@ -423,7 +437,7 @@ async def edit_event(
 async def delete_event(
     event_id: ItemId, body: VersionIn, request: Request, db: DB, language: ServerLanguage,
 ) -> None:
-    actor = public_actor(await mutation_session(request, db), language)
+    actor = actor_of(await mutation_session(request, db))
     await require_events_enabled(db)
     value = await get_event(db, event_id, lock=True, active=True)
     if value.version != body.version:
@@ -432,6 +446,7 @@ async def delete_event(
     value.deleted_at = value.updated_at = utcnow()
     value.version += 1
     record_history(db, value, actor, "deleted", before, None)
+    await notifications.tell_event(db, settings(request), actor, value, "cancelled")
     await db.commit()
 
 

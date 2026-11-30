@@ -1,24 +1,28 @@
-import { Component, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
 import { api, cache, clearPrivateData, errorMessage, signedOut } from './api/client'
-import { ForgotPassword, LoginNoticeProvider, PasswordLink, ReaderGate, ResidentLogin, useAdminAuth, useReaderAuth, useSessionLifecycle } from './auth'
+import { ForgotPassword, Login, LoginNoticeProvider, PasswordLink, ReaderGate, useReaderAuth, useSessionLifecycle } from './auth'
 import { Notice, profileInitials, useAction, useFeatureLifecycle, useFeatures, useGeneralSettings } from './shared'
 import { Icon } from './icons'
 import { PrivacyContext, storedPrivacy } from './privacy'
 import { I18nRoot, LanguageSelect, useI18n } from './i18n'
+import { NotificationBell } from './notifications/notifications'
+import { PushProvider } from './notifications/push'
+import { GlobalSearch } from './search'
+import type { WhatsNewProps } from './whats-new/whats-new'
 import './styles/app.css'
 
 const Overview = lazy(() => import('./reader').then(m => ({ default: m.Overview })))
 const Transactions = lazy(() => import('./reader').then(m => ({ default: m.Transactions })))
 const Statements = lazy(() => import('./reader').then(m => ({ default: m.Statements })))
-const Login = lazy(() => import('./admin').then(m => ({ default: m.Login })))
 const ImportPage = lazy(() => import('./admin').then(m => ({ default: m.ImportPage })))
 const RulesPage = lazy(() => import('./admin').then(m => ({ default: m.RulesPage })))
 const CatalogPage = lazy(() => import('./admin').then(m => ({ default: m.CatalogPage })))
 const CommunityLabelsPage = lazy(() => import('./community-labels').then(m => ({ default: m.CommunityLabelsPage })))
 const StoragePage = lazy(() => import('./storage').then(m => ({ default: m.StoragePage })))
+const CleanupPage = lazy(() => import('./storage').then(m => ({ default: m.CleanupPage })))
 const GeneralPage = lazy(() => import('./admin').then(m => ({ default: m.GeneralPage })))
 const FeaturesPage = lazy(() => import('./admin').then(m => ({ default: m.FeaturesPage })))
 const UsersPage = lazy(() => import('./users').then(m => ({ default: m.UsersPage })))
@@ -26,13 +30,23 @@ const DwellingsPage = lazy(() => import('./users').then(m => ({ default: m.Dwell
 const ProfilePage = lazy(() => import('./profile').then(m => ({ default: m.ProfilePage })))
 const NeighborsPage = lazy(() => import('./neighbors').then(m => ({ default: m.NeighborsPage })))
 const ContactsPage = lazy(() => import('./contacts').then(m => ({ default: m.ContactsPage })))
+const SearchResultsPage = lazy(() => import('./search-results').then(m => ({ default: m.SearchResultsPage })))
 const ActionsPage = lazy(() => import('./community-actions').then(m => ({ default: m.ActionsPage })))
 const ActionDetailPage = lazy(() => import('./community-actions').then(m => ({ default: m.ActionDetailPage })))
 const EventsPage = lazy(() => import('./community-events').then(m => ({ default: m.EventsPage })))
 const EventDetailPage = lazy(() => import('./community-events').then(m => ({ default: m.EventDetailPage })))
+const DocumentsPage = lazy(() => import('./documents').then(m => ({ default: m.DocumentsPage })))
+const DeletedDocumentsPage = lazy(() => import('./documents-admin').then(m => ({ default: m.DeletedDocumentsPage })))
+const DocumentReadingPage = lazy(() => import('./document-reading').then(m => ({ default: m.DocumentReadingPage })))
 // The public demo's banner, welcome dialog and sign-in help (src/demo). The literal
 // `import.meta.env.VITE_DEMO` check lets the bundler drop the demo from normal builds.
 const DemoChrome = import.meta.env.VITE_DEMO === '1' ? lazy(() => import('./demo/DemoChrome')) : null
+// What's new is loaded after the page, so its notes never delay it. Should its file be gone (a new
+// version replaced it), the app simply goes on without it.
+const WhatsNew = lazy(() => import('./whats-new/whats-new').then(
+  (module): { default: ComponentType<WhatsNewProps> } => ({ default: module.WhatsNew }),
+  (): { default: ComponentType<WhatsNewProps> } => ({ default: () => null }),
+))
 function BoundaryFallback() {
   const { t } = useI18n()
   return <section className="card"><h1>{t('shell.crash.title')}</h1><p>{t('shell.crash.description')}</p><button onClick={() => location.reload()}>{t('shell.crash.reload')}</button></section>
@@ -58,27 +72,41 @@ function storedSidebarCollapsed() {
 }
 export function Shell() {
   const { t } = useI18n()
-  const auth = useAdminAuth(), reader = useReaderAuth(), action = useAction()
-  useSessionLifecycle(reader.data, auth.data?.authenticated)
+  const reader = useReaderAuth(), action = useAction()
+  useSessionLifecycle(reader.data)
+  const signedIn = reader.data?.authenticated === true
+  const administrator = signedIn && reader.data?.administrator === true
   const general = useGeneralSettings()
   const features = useFeatures(true)
   useFeatureLifecycle(features.data)
   const actionsEnabled = features.data?.actions === true && !features.error
   const eventsEnabled = features.data?.events === true && !features.error
+  const documentsEnabled = features.data?.documents === true && !features.error
   const location = useLocation()
   const isAdmin = location.pathname === '/admin' || location.pathname.startsWith('/admin/')
-  const isFinanceView = location.pathname === '/' || location.pathname === '/transactions'
+  // The pages that show amounts, where Hide amounts applies (search results include transactions).
+  const isFinanceView = location.pathname === '/' || location.pathname === '/transactions' || location.pathname === '/search'
   const isContactsView = location.pathname === '/contacts'
   const isActionView = /^\/actions(?:\/[1-9][0-9]*)?$/.test(location.pathname)
   const isEventView = /^\/events(?:\/[1-9][0-9]*)?$/.test(location.pathname)
+  const isDocumentView = /^\/documents(?:\/folders\/[1-9][0-9]*)?$/.test(location.pathname)
   const communityName = general.data?.community_name || t('shell.defaultCommunityName')
   const [theme, setTheme] = useState(document.documentElement.dataset.theme || 'light')
   const [hideValues, setHideValues] = useState(storedPrivacy)
   const [compactNavigation, setCompactNavigation] = useState(() => window.matchMedia(compactNavigationQuery).matches)
   const [desktopCollapsed, setDesktopCollapsed] = useState(storedSidebarCollapsed)
-  const [openMenu, setOpenMenu] = useState<'navigation' | 'user' | null>(null)
+  const [openMenu, setOpenMenu] = useState<'navigation' | 'user' | 'search' | 'notifications' | null>(null)
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false)
   const sidebar = useRef<HTMLElement>(null), navigationButton = useRef<HTMLButtonElement>(null)
   const userMenu = useRef<HTMLElement>(null), userButton = useRef<HTMLButtonElement>(null)
+  const searchPanel = useRef<HTMLDivElement>(null), searchButton = useRef<HTMLButtonElement>(null)
+  const notificationsPanel = useRef<HTMLElement>(null), notificationsButton = useRef<HTMLButtonElement>(null)
+  const setSearchOpen = useCallback((open: boolean) => {
+    setOpenMenu(previous => open ? 'search' : previous === 'search' ? null : previous)
+  }, [])
+  const setNotificationsOpen = useCallback((open: boolean) => {
+    setOpenMenu(previous => open ? 'notifications' : previous === 'notifications' ? null : previous)
+  }, [])
   const sidebarExpanded = compactNavigation ? openMenu === 'navigation' : !desktopCollapsed
   const privateValues = isFinanceView && hideValues
   useEffect(() => {
@@ -90,12 +118,13 @@ export function Shell() {
   }, [theme])
   useEffect(() => {
     setOpenMenu(null)
-  }, [location, auth.data?.authenticated, reader.data?.authenticated])
+  }, [location, reader.data?.authenticated, reader.data?.administrator])
   useEffect(() => {
     const query = window.matchMedia(compactNavigationQuery)
     function resize() {
       if (sidebar.current?.contains(document.activeElement)) navigationButton.current?.focus()
       if (userMenu.current?.contains(document.activeElement)) userButton.current?.focus()
+      if (notificationsPanel.current?.contains(document.activeElement)) notificationsButton.current?.focus()
       setCompactNavigation(query.matches)
       setOpenMenu(null)
     }
@@ -104,9 +133,14 @@ export function Shell() {
   }, [])
   useEffect(() => {
     if (!openMenu) return
-    const panel = openMenu === 'navigation' ? sidebar.current : userMenu.current
-    const trigger = openMenu === 'navigation' ? navigationButton.current : userButton.current
-    panel?.querySelector<HTMLElement>(openMenu === 'navigation' ? 'nav a, .sidebar-return' : 'a, button')?.focus()
+    const menus = {
+      navigation: [sidebar.current, navigationButton.current, 'nav a, .sidebar-return'],
+      user: [userMenu.current, userButton.current, 'a, button'],
+      search: [searchPanel.current, searchButton.current, 'input'],
+      notifications: [notificationsPanel.current, notificationsButton.current, 'a, button'],
+    } as const
+    const [panel, trigger, first] = menus[openMenu]
+    panel?.querySelector<HTMLElement>(first)?.focus()
     function dismiss(event: PointerEvent | FocusEvent) {
       if (event.target instanceof Node && !panel?.contains(event.target) && !trigger?.contains(event.target)) setOpenMenu(null)
     }
@@ -144,7 +178,7 @@ export function Shell() {
     closeMenu()
     void action.run(async () => {
       await api('/auth/logout', 'POST'); await clearPrivateData(true)
-      cache.setQueryData(['auth'], { authenticated: false, username: null }); cache.setQueryData(['reader-auth'], signedOut)
+      cache.setQueryData(['reader-auth'], signedOut)
     })
   }
   function toggleTheme() {
@@ -159,22 +193,36 @@ export function Shell() {
     try { localStorage.setItem('juntia_hide_values', next ? '1' : '0') }
     catch { console.warn('Privacy preference could not be stored.') }
   }
-  const initials = profileInitials(reader.data?.name || auth.data?.username || t('shell.defaultUserName'))
-  return <PrivacyContext value={privateValues}><a className="skip-link" href="#content">{t('shell.skipToContent')}</a>
+  const initials = profileInitials(reader.data?.name || t('shell.defaultUserName'))
+  return <PushProvider userId={signedIn ? reader.data?.user_id ?? null : null}><PrivacyContext value={privateValues}><a className="skip-link" href="#content">{t('shell.skipToContent')}</a>
     <header className="topbar">
       <button ref={navigationButton} type="button" className="quiet icon-button navigation-toggle" title={t('shell.navigationMenu')} aria-label={t('shell.navigationMenu')} aria-controls="site-navigation" aria-expanded={sidebarExpanded} onClick={toggleNavigation}><Icon name={compactNavigation && sidebarExpanded ? 'close' : 'menu'} /></button>
       <span className="community-title" title={communityName}>{communityName}</span>
+      {signedIn && !compactNavigation && <GlobalSearch hideAmounts={hideValues} />}
       <div className="topbar-actions">
-        {isFinanceView && reader.data?.authenticated && <button className="quiet icon-button" title={hideValues ? t('shell.showAmounts') : t('shell.hideAmounts')} aria-label={hideValues ? t('shell.showAmounts') : t('shell.hideAmounts')} aria-pressed={hideValues} onClick={togglePrivacy}><Icon name={hideValues ? 'eye-off' : 'eye'} /></button>}
+        {signedIn && compactNavigation && <GlobalSearch hideAmounts={hideValues} panel={{
+          open: openMenu === 'search', setOpen: setSearchOpen, panel: searchPanel, trigger: searchButton,
+        }} />}
+        {isFinanceView && signedIn && <button className="quiet icon-button" title={hideValues ? t('shell.showAmounts') : t('shell.hideAmounts')} aria-label={hideValues ? t('shell.showAmounts') : t('shell.hideAmounts')} aria-pressed={hideValues} onClick={togglePrivacy}><Icon name={hideValues ? 'eye-off' : 'eye'} /></button>}
         <button className="quiet icon-button" title={theme === 'dark' ? t('shell.lightMode') : t('shell.darkMode')} aria-label={theme === 'dark' ? t('shell.lightMode') : t('shell.darkMode')} aria-pressed={theme === 'dark'} onClick={toggleTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
-        {(auth.data?.authenticated || reader.data?.authenticated) && <div className="user-controls">
+        {signedIn && <NotificationBell administrator={administrator} panel={{
+          open: openMenu === 'notifications', setOpen: setNotificationsOpen, panel: notificationsPanel, trigger: notificationsButton,
+        }} />}
+        {signedIn && <div className="user-controls">
           <button ref={userButton} type="button" className="quiet icon-button profile-button" title={t('shell.userMenu')} aria-label={t('shell.userMenuLabel', { initials })} aria-controls="user-menu" aria-expanded={openMenu === 'user'} onClick={() => setOpenMenu(previous => previous === 'user' ? null : 'user')}>
             <span className="profile-avatar" aria-hidden="true">{initials}</span>
           </button>
           <nav ref={userMenu} id="user-menu" className="user-menu" aria-label={t('shell.userOptions')} hidden={openMenu !== 'user'}>
-            {reader.data?.authenticated && <NavLink to="/profile" onClick={closeMenu}>{t('shell.myProfile')}</NavLink>}
+            {administrator && (isAdmin
+              ? <Link to="/" onClick={closeMenu}>{t('shell.links.communityPortal')}</Link>
+              : <Link to="/admin" onClick={closeMenu}>{t('shell.administration')}</Link>)}
+            <NavLink to="/profile" onClick={closeMenu}>{t('shell.myProfile')}</NavLink>
+            <button type="button" className="quiet" onClick={() => {
+              setOpenMenu(null)
+              setWhatsNewOpen(true)
+            }}>{t('shell.whatsNew')}</button>
             <LanguageSelect className="user-menu-language" />
-            <button type="button" className="quiet" disabled={action.busy} onClick={logout}>{t('shell.signOut')}</button>
+            <button type="button" className="quiet sign-out" disabled={action.busy} onClick={logout}>{t('shell.signOut')}</button>
           </nav>
         </div>}
       </div>
@@ -185,7 +233,7 @@ export function Shell() {
     }}><NavLink to={isAdmin ? '/admin' : '/'} className="brand"><img src="/icon.svg" alt="" width="38" height="38" /><span>Juntia<strong>{t('shell.brandTagline')}</strong></span></NavLink>
       <span className="nav-label">{isAdmin ? t('shell.adminLabel') : t('shell.portalLabel')}</span>
       {isAdmin ? <>
-        {auth.data?.authenticated && <nav aria-label={t('shell.navigation.admin')}>
+        {administrator && <nav aria-label={t('shell.navigation.admin')}>
           <NavigationGroup title={t('shell.groups.finances')}>
             <NavLink to="/admin" end><Icon name="upload" />{t('shell.links.import')}</NavLink>
             <NavLink to="/admin/transactions"><Icon name="receipt" />{t('shell.links.classifyTransactions')}</NavLink>
@@ -199,18 +247,24 @@ export function Shell() {
             <NavLink to="/admin/dwellings"><Icon name="home" />{t('shell.links.dwellings')}</NavLink>
             <NavLink to="/admin/users"><Icon name="user" />{t('shell.links.users')}</NavLink>
             <NavLink to="/admin/labels"><Icon name="tag" />{t('shell.links.communityLabels')}</NavLink>
-            <NavLink to="/admin/deleted-contacts"><Icon name="file-text" />{t('shell.links.deletedContacts')}</NavLink>
             <NavLink to="/admin/storage"><Icon name="dashboard" />{t('shell.links.storage')}</NavLink>
           </NavigationGroup>
+          <NavigationGroup title={t('shell.groups.housekeeping')}>
+            <NavLink to="/admin/cleanup"><Icon name="trash" />{t('shell.links.cleanup')}</NavLink>
+            <NavLink to="/admin/deleted-documents"><Icon name="folder" />{t('shell.links.deletedDocuments')}</NavLink>
+            <NavLink to="/admin/document-reading"><Icon name="eye" />{t('shell.links.documentReading')}</NavLink>
+            <NavLink to="/admin/deleted-contacts"><Icon name="file-text" />{t('shell.links.deletedContacts')}</NavLink>
+          </NavigationGroup>
         </nav>}
-      </> : reader.data?.authenticated && <nav aria-label={t('shell.navigation.main')}>
+      </> : signedIn && <nav aria-label={t('shell.navigation.main')}>
         <NavigationGroup title={t('shell.groups.finances')}>
           <NavLink to="/" end><Icon name="dashboard" />{t('shell.links.overview')}</NavLink>
           <NavLink to="/transactions"><Icon name="receipt" />{t('shell.links.transactions')}</NavLink>
         </NavigationGroup>
-        {(actionsEnabled || eventsEnabled) && <NavigationGroup title={t('shell.groups.management')}>
+        {(actionsEnabled || eventsEnabled || documentsEnabled) && <NavigationGroup title={t('shell.groups.management')}>
           {actionsEnabled && <NavLink to="/actions"><Icon name="check" />{t('shell.links.actions')}</NavLink>}
           {eventsEnabled && <NavLink to="/events"><Icon name="calendar" />{t('shell.links.events')}</NavLink>}
+          {documentsEnabled && <NavLink to="/documents"><Icon name="folder" />{t('shell.links.documents')}</NavLink>}
         </NavigationGroup>}
         <NavigationGroup title={t('shell.groups.community')}>
           <NavLink to="/neighbors"><Icon name="user" />{t('shell.links.neighbors')}</NavLink>
@@ -223,18 +277,24 @@ export function Shell() {
     </aside>
     <div className={`workspace${desktopCollapsed ? ' desktop-collapsed' : ''}`} data-private-values={privateValues || undefined}>
       <main id="content" tabIndex={-1}>{action.notice}{general.error && <Notice error>{errorMessage(general.error)}</Notice>}{features.error && <Notice error>{errorMessage(features.error)}</Notice>}<Boundary><Suspense fallback={<Notice>{t('shell.loadingPage')}</Notice>}><Outlet /></Suspense></Boundary></main>
-      <footer className="app-footer">{isAdmin ? t('shell.footer.admin') : isEventView ? t('shell.footer.events') : isContactsView ? t('shell.footer.contacts') : isActionView ? t('shell.footer.actions') : t('shell.footer.finances')}</footer>
+      <footer className="app-footer">{isAdmin ? t('shell.footer.admin') : isEventView ? t('shell.footer.events') : isDocumentView ? t('shell.footer.documents') : isContactsView ? t('shell.footer.contacts') : isActionView ? t('shell.footer.actions') : t('shell.footer.finances')}</footer>
     </div>
-  </PrivacyContext>
+    {signedIn && <Suspense fallback={null}>
+      <WhatsNew key={reader.data?.user_id} administrator={administrator}
+        allOpen={whatsNewOpen} onAllOpenChange={setWhatsNewOpen} restoreFocusRef={userButton} />
+    </Suspense>}
+  </PrivacyContext></PushProvider>
 }
+/** The administration: for signed-in administrators; anyone else finds no such page. */
 function AdminGate() {
   const { t } = useI18n()
-  const query = useAdminAuth(), reader = useReaderAuth()
-  if (query.isPending) return <Notice>{t('auth.checkingSession')}</Notice>
-  if (query.error) return <Notice error>{errorMessage(query.error)}</Notice>
-  if (!query.data?.authenticated) return <Login />
+  const reader = useReaderAuth(), location = useLocation()
+  if (reader.isPending) return <Notice>{t('auth.checkingSession')}</Notice>
   if (reader.error) return <Notice error>{errorMessage(reader.error)}</Notice>
-  if (reader.data?.kind !== 'administrator') return <Notice>{t('auth.checkingSession')}</Notice>
+  if (!reader.data?.authenticated) {
+    return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />
+  }
+  if (!reader.data.administrator) return <NotFound />
   return <Outlet />
 }
 
@@ -253,32 +313,39 @@ function NotFound() {
   return <Notice error>{t('shell.notFound')}</Notice>
 }
 
+/** Every page of the app (the What's new notes' links are checked against it: src/whats-new/notes.test.ts). */
+export const routes = <Route element={<Shell />}>
+  <Route path="login" element={<Login />} />
+  <Route path="forgot-password" element={<ForgotPassword />} />
+  <Route path="activate" element={<PasswordLink key="invitation" invitation />} />
+  <Route path="reset-password" element={<PasswordLink key="recovery" invitation={false} />} />
+  <Route element={<ReaderGate />}><Route index element={<Overview />} /><Route path="transactions" element={<Transactions />} /><Route path="profile" element={<ProfilePage />} /><Route path="neighbors" element={<NeighborsPage />} /></Route>
+  <Route element={<ReaderGate />}><Route path="actions" element={<ActionsPage />} /><Route path="actions/:itemId" element={<ActionDetailPage />} /></Route>
+  <Route element={<ReaderGate />}><Route path="contacts" element={<ContactsPage />} /><Route path="search" element={<SearchResultsPage />} /></Route>
+  <Route element={<ReaderGate />}><Route path="events" element={<EventsPage />} /><Route path="events/:eventId" element={<EventDetailPage />} /></Route>
+  <Route element={<ReaderGate />}><Route path="documents" element={<DocumentsPage />} /><Route path="documents/folders/:folderId" element={<DocumentsPage />} /></Route>
+  <Route path="admin" element={<AdminGate />}><Route index element={<ImportPage />} />
+    <Route path="general" element={<GeneralPage />} />
+    <Route path="features" element={<FeaturesPage />} />
+    <Route path="users" element={<UsersPage />} /><Route path="dwellings" element={<DwellingsPage />} />
+    <Route path="labels" element={<CommunityLabelsPage />} />
+    <Route path="deleted-contacts" element={<ContactsPage deleted />} />
+    <Route path="deleted-documents" element={<DeletedDocumentsPage />} />
+    <Route path="document-reading" element={<DocumentReadingPage />} />
+    <Route path="storage" element={<StoragePage />} />
+    <Route path="cleanup" element={<CleanupPage />} />
+    <Route path="neighbors" element={<LegacyCommunityRedirect />} />
+    <Route path="contacts" element={<LegacyCommunityRedirect />} />
+    <Route path="actions" element={<LegacyCommunityRedirect />} /><Route path="actions/:itemId" element={<LegacyCommunityRedirect />} />
+    <Route path="transactions" element={<Transactions editable />} /><Route path="rules" element={<RulesPage />} />
+    <Route path="catalog" element={<CatalogPage />} /><Route path="statements" element={<Statements />} />
+  </Route><Route path="*" element={<NotFound />} />
+</Route>
+
 // Subscribing here re-renders the whole tree on a language switch, so plain formatters follow it too.
 function App() {
   useI18n()
-  return <I18nRoot><QueryClientProvider client={cache}><LoginNoticeProvider><BrowserRouter><Routes><Route element={<Shell />}>
-    <Route path="login" element={<ResidentLogin />} />
-    <Route path="forgot-password" element={<ForgotPassword />} />
-    <Route path="activate" element={<PasswordLink key="invitation" invitation />} />
-    <Route path="reset-password" element={<PasswordLink key="recovery" invitation={false} />} />
-    <Route element={<ReaderGate />}><Route index element={<Overview />} /><Route path="transactions" element={<Transactions />} /><Route path="profile" element={<ProfilePage />} /><Route path="neighbors" element={<NeighborsPage />} /></Route>
-    <Route element={<ReaderGate />}><Route path="actions" element={<ActionsPage />} /><Route path="actions/:itemId" element={<ActionDetailPage />} /></Route>
-    <Route element={<ReaderGate />}><Route path="contacts" element={<ContactsPage />} /></Route>
-    <Route element={<ReaderGate />}><Route path="events" element={<EventsPage />} /><Route path="events/:eventId" element={<EventDetailPage />} /></Route>
-    <Route path="admin" element={<AdminGate />}><Route index element={<ImportPage />} />
-      <Route path="general" element={<GeneralPage />} />
-      <Route path="features" element={<FeaturesPage />} />
-      <Route path="users" element={<UsersPage />} /><Route path="dwellings" element={<DwellingsPage />} />
-      <Route path="labels" element={<CommunityLabelsPage />} />
-      <Route path="deleted-contacts" element={<ContactsPage deleted />} />
-      <Route path="storage" element={<StoragePage />} />
-      <Route path="neighbors" element={<LegacyCommunityRedirect />} />
-      <Route path="contacts" element={<LegacyCommunityRedirect />} />
-      <Route path="actions" element={<LegacyCommunityRedirect />} /><Route path="actions/:itemId" element={<LegacyCommunityRedirect />} />
-      <Route path="transactions" element={<Transactions editable />} /><Route path="rules" element={<RulesPage />} />
-      <Route path="catalog" element={<CatalogPage />} /><Route path="statements" element={<Statements />} />
-    </Route><Route path="*" element={<NotFound />} />
-  </Route></Routes>{DemoChrome && <Suspense fallback={null}><DemoChrome /></Suspense>}</BrowserRouter></LoginNoticeProvider></QueryClientProvider></I18nRoot>
+  return <I18nRoot><QueryClientProvider client={cache}><LoginNoticeProvider><BrowserRouter><Routes>{routes}</Routes>{DemoChrome && <Suspense fallback={null}><DemoChrome /></Suspense>}</BrowserRouter></LoginNoticeProvider></QueryClientProvider></I18nRoot>
 }
 
 const container = document.getElementById('root')

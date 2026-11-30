@@ -2,8 +2,9 @@ import re
 import unicodedata
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from pydantic import (
     BaseModel,
@@ -22,10 +23,13 @@ class Contract(BaseModel):
 
 
 def reader_route(path: str) -> bool:
+    """A page of the portal or of the administration, where signing in may return."""
     return path in {
         "/", "/transactions", "/neighbors", "/profile", "/actions", "/contacts", "/events",
+        "/documents", "/search", "/admin",
     } or bool(
-        re.fullmatch(r"/(?:actions|events)/[1-9][0-9]{0,9}", path)
+        re.fullmatch(r"/(?:actions|events|documents/folders)/[1-9][0-9]{0,9}", path)
+        or re.fullmatch(r"/admin/[a-z]{1,30}(?:-[a-z]{1,30}){0,3}", path)
     )
 
 
@@ -153,7 +157,9 @@ class EmailIn(Contract):
 class UserIn(EmailIn):
     name: str = Field(min_length=1, max_length=150)
     phone: str = Field(default="", max_length=30)
-    dwelling_id: int = Field(ge=1)
+    # Residents live in a dwelling; an administrator may have none.
+    dwelling_id: int | None = Field(default=None, ge=1)
+    administrator: bool = Field(default=False, strict=True)
     _name = field_validator("name")(display_name)
     _phone = field_validator("phone")(contact_phone)
 
@@ -175,7 +181,7 @@ class UserOut(UserIn):
     id: int
     version: int
     status: Literal["pending", "active", "disabled"]
-    dwelling_label: str
+    dwelling_label: str | None
     coefficient: Decimal | None
     last_login_at: datetime | None
     invitation_status: Literal["none", "sending", "sent", "failed", "expired"]
@@ -191,7 +197,8 @@ class UserLoginIn(EmailIn):
 
 class UserAuthOut(Contract):
     authenticated: bool
-    kind: Literal["resident", "administrator"] | None = None
+    # Administrators open the administration; read from the database on every request.
+    administrator: bool = False
     name: str | None = None
     email: str | None = None
     user_id: int | None = None
@@ -208,6 +215,16 @@ class NewPasswordIn(Contract):
         if not value.strip() or len(value.encode("utf-8")) > 72:
             raise ValueError("Password must not be blank or exceed 72 UTF-8 bytes")
         return value
+
+
+class SetupOut(Contract):
+    # A new installation without accounts: the first visitor creates the administration account.
+    available: bool
+
+
+class SetupIn(EmailIn, NewPasswordIn):
+    name: str = Field(min_length=1, max_length=150)
+    _name = field_validator("name")(display_name)
 
 
 class SetPasswordIn(NewPasswordIn):
@@ -257,7 +274,7 @@ class ProfileEdit(Contract):
 class ProfileOut(UserIn):
     id: int
     version: int
-    dwelling_label: str
+    dwelling_label: str | None
     coefficient: Decimal | None
     last_login_at: datetime | None
     has_password: bool
@@ -303,6 +320,7 @@ class FeatureFlags(Contract):
     coefficient: bool
     actions: bool
     events: bool
+    documents: bool
 
 
 class FeatureFlagsOut(FeatureFlags):
@@ -343,6 +361,9 @@ def action_labels(values: list[str]) -> list[str]:
 
 
 class ActorOut(Contract):
+    # Every account writes as 'resident' with its user ID, administrators included;
+    # 'administrator', without a user ID and with a fixed label, is the technical administrator
+    # of earlier releases.
     kind: Literal["resident", "administrator"]
     user_id: int | None
     name: str
@@ -618,13 +639,43 @@ class StoredAttachmentPage(ActionPagination):
     items: list[StoredAttachmentOut]
 
 
+ImageMediaType = Literal["image/png", "image/jpeg", "image/gif", "image/webp"]
+
+
+class CommunityImageOut(Contract):
+    id: str
+    # Relative address that serves the image; Markdown texts embed it.
+    url: str
+    filename: str
+    media_type: ImageMediaType
+    size: int
+    width: int
+    height: int
+    created_at: datetime
+
+
+class StoredImageOut(CommunityImageOut):
+    scope: Literal["actions", "events"]
+    sha256: str
+    author: ActionActorOut
+    # Set when the administrator deleted the file; its address then answers 410.
+    purged_at: datetime | None
+
+
+class StoredImagePage(ActionPagination):
+    items: list[StoredImageOut]
+
+
 class StorageUsageOut(Contract):
-    # Action PDFs still on disk: stored = active + withdrawn; purged files no longer count.
+    # Files still on disk until the administrator purges them. stored = active PDFs + withdrawn
+    # PDFs + images; the byte quotas count every stored byte.
     stored_bytes: int
     active_bytes: int
     withdrawn_bytes: int
     active_files: int
     withdrawn_files: int
+    image_bytes: int
+    image_files: int
 
 
 class CommunityStorageOut(StorageUsageOut):
@@ -645,12 +696,46 @@ class DiskSpaceOut(Contract):
     reserve_bytes: int
 
 
+class DocumentResidentStorageOut(Contract):
+    user_id: int
+    name: str
+    account_deleted: bool
+    # Every stored version this resident uploaded, current, earlier or deleted.
+    stored_bytes: int
+    versions: int
+
+
+class DocumentStorageOut(Contract):
+    """Shared documents, which have their own byte budgets."""
+
+    quota_bytes: int
+    resident_quota_bytes: int
+    # stored = current + previous + deleted: every version until an administrator purges it.
+    stored_bytes: int
+    current_bytes: int
+    previous_bytes: int
+    deleted_bytes: int
+    files: int
+    previous_versions: int
+    deleted_files: int
+    # Uploaded by the technical administrator of earlier releases, which had no account.
+    administrator_bytes: int
+    # Uploads still being received; they are discarded a day after their last chunk.
+    upload_bytes: int
+    uploads: int
+    # Every account that uploaded, administrators included.
+    residents: list[DocumentResidentStorageOut]
+
+
 class StorageOut(Contract):
     community: CommunityStorageOut
+    # Uploaded by the technical administrator of earlier releases, which had no account.
     administrator: StorageUsageOut
+    # Every account that uploaded, administrators included, with the same quota.
     residents: list[ResidentStorageOut]
     resident_quota_bytes: int
     disk: DiskSpaceOut
+    documents: DocumentStorageOut
 
 
 class ActionChange(Contract):
@@ -803,6 +888,353 @@ class ContactHistoryPage(Contract):
     total: int
     page: int
     pages: int
+
+
+DocumentKind = Literal["pdf", "image", "video", "document", "spreadsheet", "presentation", "text"]
+DocumentPolicy = Literal["creator", "administrator", "everyone"]
+DocumentEventKind = Literal[
+    "created", "version_added", "renamed", "moved", "deleted", "restored", "purged",
+    "version_purged",
+]
+DocumentReference = Annotated[int, Field(ge=1, le=2147483647)]
+
+
+class DocumentFolderRef(Contract):
+    id: int
+    name: str
+
+
+class DocumentFolderOut(Contract):
+    id: int
+    parent_id: int | None
+    name: str
+    version: int
+    author: ActorOut
+    created_at: datetime
+    updated_at: datetime
+    # Everything active inside it, at any depth: files, their current versions' bytes, folders.
+    file_count: int
+    folder_count: int
+    size: int
+    can_manage: bool
+    # Under the "creator" policy a resident deletes a folder only if they created all it holds.
+    can_delete: bool
+
+
+class DocumentFolderInfoOut(DocumentFolderOut):
+    # The folders above it, from the top level of Documents.
+    location: list[DocumentFolderRef]
+    deleted_at: datetime | None
+    deleted_by: ActorOut | None
+    purged_at: datetime | None
+
+
+class DocumentTreeFolderOut(Contract):
+    id: int
+    parent_id: int | None
+    name: str
+
+
+class DocumentVersionOut(Contract):
+    id: str
+    number: int
+    extension: str
+    media_type: str
+    size: int
+    sha256: str
+    author: ActorOut
+    created_at: datetime
+    # Set when the administrator deleted the file; downloads then answer 410.
+    purged_at: datetime | None
+
+
+class DocumentOut(Contract):
+    id: int
+    folder_id: int | None
+    name: str
+    kind: DocumentKind
+    # PDFs, pictures, videos, and text and CSV files, which the portal's viewer shows.
+    previewable: bool
+    version: int
+    # Who uploaded the first version.
+    author: ActorOut
+    created_at: datetime
+    updated_at: datetime
+    current: DocumentVersionOut
+    version_count: int
+    can_manage: bool
+
+
+# pending: waiting to be read; ready: read, with text; empty: read, without any; failed: could
+# not be read; unsupported: videos and HEIC pictures, which are found by name only.
+DocumentTextStatus = Literal["pending", "ready", "empty", "failed", "unsupported"]
+DocumentTextError = Literal["encrypted", "damaged", "too_large", "timeout", "missing", "failed"]
+
+
+class DocumentTextOut(Contract):
+    status: DocumentTextStatus
+    # Pages, or the picture, read with OCR.
+    ocr_pages: int
+    # Only part of it was read: the file exceeds what is read of each file.
+    partial: bool
+
+
+class DocumentInfoOut(DocumentOut):
+    location: list[DocumentFolderRef]
+    # Newest first, purged ones included.
+    versions: list[DocumentVersionOut]
+    deleted_at: datetime | None
+    deleted_by: ActorOut | None
+    purged_at: datetime | None
+    # What the search knows of the current version's text; null once it is purged.
+    text: DocumentTextOut | None
+
+
+class DocumentLimitsOut(Contract):
+    extensions: list[str]
+    video_extensions: list[str]
+    max_file_bytes: int
+    max_video_bytes: int
+    chunk_bytes: int
+    max_folder_items: int
+    max_depth: int
+    archive_max_items: int
+    archive_max_files: int
+    archive_max_bytes: int
+
+
+class DocumentBrowseOut(Contract):
+    # Null at the top level of Documents.
+    folder: DocumentFolderOut | None
+    # From the top level down to the folder itself.
+    path: list[DocumentFolderRef]
+    folders: list[DocumentFolderOut]
+    files: list[DocumentOut]
+    policy: DocumentPolicy
+    limits: DocumentLimitsOut
+
+
+DocumentSort = Literal["name", "modified", "size"]
+DocumentTextFilter = Literal["all", "pending", "failed", "empty", "partial", "ocr", "text"]
+
+
+class DocumentExcerpt(Contract):
+    # The words around the first place where the text contains the search; "…" marks a cut.
+    before: str
+    match: str
+    after: str
+
+
+class DocumentFolderMatch(DocumentFolderOut):
+    # The folders above it, from the top level of Documents.
+    location: list[DocumentFolderRef]
+
+
+class DocumentFileMatch(DocumentOut):
+    location: list[DocumentFolderRef]
+    # Where its text contains the search, for files found by their text and not by their name.
+    excerpt: DocumentExcerpt | None
+
+
+class DocumentSearchPage(ActionPagination):
+    # This page of the matches: folders, files found by name and then by their text, each group
+    # in the order asked for.
+    folders: list[DocumentFolderMatch]
+    files: list[DocumentFileMatch]
+    # Files whose text was never read yet, which the search cannot find by their text yet.
+    pending: int
+
+
+class DocumentTextEngineOut(Contract):
+    # Tesseract and the model of APP_LANGUAGE are installed: scanned pages and pictures are read.
+    available: bool
+    version: str | None
+    language: Literal["en", "es"]
+
+
+class DocumentTextCountsOut(Contract):
+    # Every active file, and those whose text can be read: the others, videos and HEIC pictures,
+    # are found by name only.
+    files: int
+    readable: int
+    pending: int
+    # Read with text, read without any, or not readable.
+    text: int
+    empty: int
+    failed: int
+    # Read in part, read with OCR, and read without their scanned pages or pictures, which are
+    # read once OCR is available.
+    partial: int
+    ocr: int
+    needs_ocr: int
+
+
+class DocumentTextReadingOut(Contract):
+    document_id: int
+    name: str
+    started_at: datetime
+
+
+class DocumentTextSummaryOut(Contract):
+    engine: DocumentTextEngineOut
+    counts: DocumentTextCountsOut
+    # The file being read now.
+    reading: DocumentTextReadingOut | None
+
+
+class DocumentTextFileOut(Contract):
+    document_id: int
+    name: str
+    kind: DocumentKind
+    location: list[DocumentFolderRef]
+    status: DocumentTextStatus
+    # Being read now.
+    reading: bool
+    # Why the latest reading failed.
+    error: DocumentTextError | None
+    characters: int
+    ocr_pages: int
+    partial: bool
+    needs_ocr: bool
+    # The latest reading; null until it is first read.
+    read_at: datetime | None
+
+
+class DocumentTextFilePage(ActionPagination):
+    items: list[DocumentTextFileOut]
+
+
+class DocumentTextQueueOut(Contract):
+    # Files that will be read again.
+    queued: int
+
+
+class DocumentFolderIn(Contract):
+    name: str = Field(min_length=1, max_length=1000)
+    # Null: the top level of Documents.
+    parent_id: DocumentReference | None = None
+
+
+class DocumentItemEdit(Contract):
+    version: int = Field(ge=1)
+    name: str | None = Field(default=None, min_length=1, max_length=1000)
+    # The folder to move it into; null moves it to the top level, and leaving it out keeps it.
+    folder_id: DocumentReference | None = None
+
+
+class DocumentUploadIn(Contract):
+    upload_id: UUID
+    # The file's name on the device; its extension decides the type.
+    name: str = Field(min_length=1, max_length=1000)
+    size: int = Field(ge=0, le=9007199254740991)
+    # A new file in this folder (null: the top level), or a new version of document_id.
+    folder_id: DocumentReference | None = None
+    document_id: DocumentReference | None = None
+
+    @model_validator(mode="after")
+    def one_destination(self) -> "DocumentUploadIn":
+        if self.folder_id is not None and self.document_id is not None:
+            raise ValueError("Upload either into a folder or as a new version of a document")
+        return self
+
+
+class DocumentUploadOut(Contract):
+    id: str
+    name: str
+    size: int
+    received: int
+    folder_id: int | None
+    document_id: int | None
+    expires_at: datetime
+
+
+class DocumentEventOut(Contract):
+    id: int
+    kind: DocumentEventKind
+    author: ActorOut
+    created_at: datetime
+    # The details that apply to each kind; the others are null.
+    name: str | None
+    previous_name: str | None
+    # Names of the folders above the item, from the top level.
+    location: list[str] | None
+    previous_location: list[str] | None
+    number: int | None
+    size: int | None
+    # Deleted, restored or purged together with this folder.
+    folder: str | None
+
+
+class DocumentHistoryPage(ActionPagination):
+    items: list[DocumentEventOut]
+
+
+# The administrator sets the limits of shared documents in Storage, in whole MiB (1 MiB =
+# 1,048,576 bytes): a file or a video can take up to the 10 GiB of a ZIP download, and the
+# quotas can grow to 10 TiB.
+DOCUMENT_SIZE_LIMIT_MB = 10 * 1024
+DOCUMENT_QUOTA_LIMIT_MB = 10 * 1024 * 1024
+DocumentFileLimit = Annotated[int, Field(strict=True, ge=1, le=DOCUMENT_SIZE_LIMIT_MB)]
+DocumentQuota = Annotated[int, Field(strict=True, ge=1, le=DOCUMENT_QUOTA_LIMIT_MB)]
+
+
+class DocumentSettings(Contract):
+    manage_policy: DocumentPolicy
+    # The largest file, videos excepted, and the largest video.
+    max_file_mb: int
+    max_video_mb: int
+    # Every stored version counts, current, earlier or deleted, until it is purged: towards its
+    # uploader's quota (residents only) and the community's.
+    user_quota_mb: int
+    community_quota_mb: int
+
+
+class DocumentSettingsEdit(Contract):
+    manage_policy: DocumentPolicy | None = None
+    max_file_mb: DocumentFileLimit | None = None
+    max_video_mb: DocumentFileLimit | None = None
+    user_quota_mb: DocumentQuota | None = None
+    community_quota_mb: DocumentQuota | None = None
+
+    @model_validator(mode="after")
+    def validate_edit(self) -> "DocumentSettingsEdit":
+        if not self.model_fields_set or any(
+            getattr(self, field) is None for field in self.model_fields_set
+        ):
+            raise ValueError("Supply at least one non-null setting to change")
+        return self
+
+
+class DocumentDeletionOut(Contract):
+    id: str
+    folder_id: int | None
+    document_id: int | None
+    name: str
+    location: list[str]
+    file_kind: DocumentKind | None
+    file_count: int
+    folder_count: int
+    # Every stored version it holds, until purged.
+    stored_bytes: int
+    # Who deleted it.
+    author: ActorOut
+    created_at: datetime
+
+
+class DocumentDeletionPage(ActionPagination):
+    items: list[DocumentDeletionOut]
+
+
+class StoredDocumentVersionOut(DocumentVersionOut):
+    document_id: int
+    document_name: str
+    location: list[str]
+    # Whether the browser can show it (PDFs, pictures and videos), as for current versions.
+    previewable: bool
+
+
+class StoredDocumentVersionPage(ActionPagination):
+    items: list[StoredDocumentVersionOut]
 
 
 class ParsedRow(Contract):
@@ -1044,3 +1476,203 @@ class SummaryOut(Contract):
     categories: list[CategoryBreakdown]
     merchants: list[MerchantBreakdown]
     daily: list[DailyTotal]
+
+
+# What's new
+# A note's id is its file name in frontend/src/whats-new/notes/: ``YYYY-MM-DD-slug``.
+NOTE_ID_PATTERN = r"^\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*$"
+NoteId = Annotated[str, Field(max_length=80, pattern=NOTE_ID_PATTERN)]
+
+
+class WhatsNewOut(Contract):
+    # Notes the account has read (sorted); null until the interface records them for the first time.
+    seen: list[str] | None
+
+
+class WhatsNewSeenIn(Contract):
+    ids: Annotated[list[NoteId], Field(min_length=1, max_length=500)]
+
+
+# The search box at the top of every page (search.py).
+SearchExcerptSource = Literal[
+    "description", "labels", "comment", "attachment", "notes", "tags", "text",
+]
+
+
+class SearchExcerpt(Contract):
+    # The words around the first place where some of the search's words appear; "…" marks a cut.
+    text: str
+    # An action's or event's description, labels, comment or PDF name; a contact's notes or tags;
+    # the text inside a file.
+    source: SearchExcerptSource
+
+
+class SearchHitBase(Contract):
+    id: int
+    # An action's or event's title; the name of a folder, file, neighbor or contact; a bank
+    # transaction's description.
+    title: str
+    # Where the search's words appear when the title lacks some of them, from a longer text.
+    excerpt: SearchExcerpt | None
+
+
+class ActionHit(SearchHitBase):
+    kind: Literal["action"] = "action"
+    status: ActionStatus
+
+
+class EventHit(SearchHitBase):
+    kind: Literal["event"] = "event"
+    location: str
+    all_day: bool
+    starts_at: datetime | None
+    ends_at: datetime | None
+    starts_on: date | None
+    ends_on: date | None
+
+
+class FolderHit(SearchHitBase):
+    kind: Literal["folder"] = "folder"
+    # The folders above it, from the top level of Documents.
+    location: list[DocumentFolderRef]
+
+
+class FileHit(SearchHitBase):
+    kind: Literal["file"] = "file"
+    document_kind: DocumentKind
+    folder_id: int | None
+    location: list[DocumentFolderRef]
+
+
+class NeighborHit(SearchHitBase):
+    kind: Literal["neighbor"] = "neighbor"
+    email: str
+    phone: str
+    dwelling: str
+    is_president: bool
+
+
+class ContactHit(SearchHitBase):
+    kind: Literal["contact"] = "contact"
+    company: str
+    email: str | None
+    phone: str
+
+
+class TransactionHit(SearchHitBase):
+    kind: Literal["transaction"] = "transaction"
+    booking_date: date
+    amount: Decimal
+    merchant: str
+
+
+SearchHit = Annotated[
+    ActionHit | EventHit | FolderHit | FileHit | NeighborHit | ContactHit | TransactionHit,
+    Field(discriminator="kind"),
+]
+
+
+class SearchOut(Contract):
+    # The best matches first.
+    items: list[SearchHit]
+    # More items match than are listed: a few of each kind are, and a few in all.
+    more: bool
+
+
+# What the search finds, in the order its kinds are listed when they match equally well.
+SearchKind = Literal["action", "event", "folder", "file", "neighbor", "contact", "transaction"]
+SEARCH_KINDS: tuple[SearchKind, ...] = get_args(SearchKind)
+
+
+class SearchCount(Contract):
+    kind: SearchKind
+    total: int
+
+
+class SearchResultsOut(Contract):
+    # How many items of each kind match, in the order of SEARCH_KINDS; kinds without any are left
+    # out.
+    counts: list[SearchCount]
+    # Without a kind: the best few of each kind, kind after kind, the kinds with the best matches
+    # first. With a kind: one page of its items, the best first.
+    items: list[SearchHit]
+    page: int
+    # 0 when nothing matches.
+    pages: int
+
+
+# Notifications: the bell at the top of the portal (notifications.py) and push notifications on
+# the devices that turned them on (push.py). In the order they are shown.
+NotificationKind = Literal[
+    "statement_missing", "accounts_ready", "action_changes", "action_comments", "event_changes",
+    "event_reminder",
+]
+NOTIFICATION_KINDS: tuple[NotificationKind, ...] = get_args(NotificationKind)
+
+
+class NotificationKindOut(Contract):
+    kind: NotificationKind
+    # False: the account turned it off, so it is neither listed nor sent.
+    enabled: bool
+
+
+class NotificationOut(Contract):
+    id: int
+    kind: NotificationKind
+    # What its texts need, by kind (notifications.py): "month" ("2026-10") for a missing statement
+    # or the accounts of a month; an action's "title" and "status", with "change" ("created" or
+    # "status"); the "comments" and "attachments" (counts) on an action and the "author" of the
+    # latest; an event's "title", the "day" ("2026-12-04") and "time" ("19:00", empty all day) it
+    # starts in the community's time zone and its "location", with "change" ("created", "changed"
+    # or "cancelled") for the news about it.
+    params: dict[str, str]
+    # The page of the portal it opens.
+    link: str
+    # When it came, or its latest news.
+    created_at: datetime
+    read: bool
+
+
+class NotificationsOut(Contract):
+    # The kinds the account can receive, in the order they are shown; none: the portal shows no
+    # bell and no notification settings.
+    kinds: list[NotificationKindOut]
+    # The community's date (TZ), against which the days of the notifications are told ("today",
+    # "tomorrow").
+    today: date
+    # How many of them are not read yet (all of them, even beyond the 50 listed).
+    unread: int
+    # The account's notifications of the kinds turned on, neither resolved nor dismissed, newest
+    # first (50 at most).
+    items: list[NotificationOut]
+
+
+class NotificationPreferenceIn(Contract):
+    kind: NotificationKind
+    enabled: bool = Field(strict=True)
+
+
+class PushConfigOut(Contract):
+    # The server's VAPID public key: the ``applicationServerKey`` browsers subscribe with (an
+    # uncompressed P-256 point in URL-safe base64).
+    public_key: str
+
+
+PushEndpoint = Annotated[str, Field(min_length=1, max_length=2048)]
+
+
+class PushKeysIn(Contract):
+    # The browser's keys, as ``PushSubscription.toJSON()`` gives them (URL-safe base64).
+    p256dh: str = Field(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_-]+={0,2}$")
+    auth: str = Field(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9_-]+={0,2}$")
+
+
+class PushSubscriptionIn(Contract):
+    endpoint: PushEndpoint
+    keys: PushKeysIn
+    # The language of the interface on the device, which its notifications speak.
+    locale: Literal["en", "es"]
+
+
+class PushEndpointIn(Contract):
+    endpoint: PushEndpoint

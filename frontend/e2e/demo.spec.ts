@@ -13,6 +13,8 @@ import { es } from '../src/i18n/locales/es'
 const UNHANDLED_PREFIX = '[demo] Unhandled API request:'
 
 const SAMPLE_NEIGHBOR = { name: 'Olivia Bennett', email: 'olivia.bennett@example.com' }
+/** The president, whose account is also the administrator's ("Open administration" signs it in). */
+const ADMINISTRATOR = { name: 'James Okafor', email: 'james.okafor@example.com' }
 
 type Language = 'en' | 'es'
 const MESSAGES = { en, es } as const
@@ -90,6 +92,9 @@ const mainNavigation = (page: Page, language: Language = 'en') =>
 const adminNavigation = (page: Page, language: Language = 'en') =>
   page.getByRole('navigation', { name: MESSAGES[language].shell.navigation.admin })
 
+const userMenu = (page: Page, language: Language = 'en') =>
+  page.getByRole('navigation', { name: MESSAGES[language].shell.userOptions })
+
 /** The page rendered without falling into the error boundary. */
 async function expectNoCrash(page: Page): Promise<void> {
   for (const messages of [en, es]) await expect(page.getByRole('heading', { name: messages.shell.crash.title })).toHaveCount(0)
@@ -108,6 +113,7 @@ test('opens signed in as the sample neighbor, with the banner and a welcome once
   const response = await page.goto('/')
   // The static host's security headers (vite preview locally, dist-demo/_headers on Cloudflare).
   expect(response?.headers()['content-security-policy']).toContain("worker-src 'self'")
+  expect(response?.headers()['content-security-policy']).toContain("frame-src 'self' blob:")
   expect(response?.headers()['x-frame-options']).toBe('DENY')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await expect(page).toHaveTitle('Maple Court')
@@ -135,23 +141,51 @@ test('opens signed in as the sample neighbor, with the banner and a welcome once
   await expectNoCrash(page)
 })
 
-test('the welcome dialog opens the administration', async ({ page }) => {
+test('the welcome dialog opens the administration as James Okafor, whose user menu leads to the portal and back', async ({ page }) => {
   await page.goto('/')
   await welcome(page).getByRole('button', { name: en.demo.welcome.admin }).click()
   await expect(page).toHaveURL(/\/admin$/)
   await expect(welcome(page)).toBeHidden()
   await expect(adminNavigation(page)).toBeVisible()
+  await expect(page.getByRole('button', { name: en.shell.userMenu })).toHaveText('JO')
+  await page.getByRole('button', { name: en.shell.userMenu }).click()
+  await userMenu(page).getByRole('link', { name: en.shell.links.communityPortal, exact: true }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(mainNavigation(page)).toBeVisible()
+  await page.getByRole('button', { name: en.shell.userMenu }).click()
+  await userMenu(page).getByRole('link', { name: en.shell.administration, exact: true }).click()
+  await expect(page).toHaveURL(/\/admin$/)
+  await expect(adminNavigation(page)).toBeVisible()
   await expectNoCrash(page)
 })
 
-test('the administration sign-in comes filled in with demo / demo', async ({ page }) => {
+test('the sample neighbor has no administration: no entry in the user menu, and /admin is not found', async ({ page }) => {
   await page.goto('/admin')
   await welcome(page).getByRole('button', { name: en.common.close }).click()
+  await expect(page.getByText(en.shell.notFound)).toBeVisible()
+  await expect(adminNavigation(page)).toHaveCount(0)
+  await page.getByRole('button', { name: en.shell.userMenu }).click()
+  await expect(userMenu(page).getByRole('link', { name: en.shell.myProfile, exact: true })).toBeVisible()
+  await expect(userMenu(page).getByRole('link', { name: en.shell.administration, exact: true })).toHaveCount(0)
+  await expect(userMenu(page).getByRole('link', { name: en.shell.links.communityPortal, exact: true })).toHaveCount(0)
+  await expectNoCrash(page)
+})
+
+test('signing out of the administration offers to sign in again as James Okafor, filled in', async ({ page }) => {
+  await page.goto('/')
+  await welcome(page).getByRole('button', { name: en.demo.welcome.admin }).click()
+  await expect(adminNavigation(page)).toBeVisible()
+  await page.getByRole('button', { name: en.shell.userMenu }).click()
+  await page.getByRole('button', { name: en.shell.signOut }).click()
+  await expect(page).toHaveURL(/\/login\?next=%2Fadmin$/)
   const card = page.locator('section.login')
-  await expect(card.getByRole('note')).toHaveText(`Demo: sign in with the username demo and the password demo.`)
-  await expectValue(card.getByLabel(en.auth.admin.username), 'demo')
+  await expect(card.getByRole('note')).toHaveText(
+    `Demo: sign in as ${ADMINISTRATOR.email} with the password demo. ${ADMINISTRATOR.name}, the president, is also the administrator.`,
+  )
+  await expectValue(card.getByLabel(en.auth.email), ADMINISTRATOR.email)
   await expectValue(card.getByLabel(en.auth.password), 'demo')
-  await card.getByRole('button', { name: en.auth.admin.submit }).click()
+  await card.getByRole('button', { name: en.auth.login.submit }).click()
+  await expect(page).toHaveURL(/\/admin$/)
   await expect(adminNavigation(page)).toBeVisible()
   await expect(card).toHaveCount(0)
   await expectNoCrash(page)
@@ -206,6 +240,86 @@ test('a neighbor signs in with the filled-in form', async ({ page }) => {
   await card.getByRole('button', { name: en.auth.login.submit }).click()
   await expect(mainNavigation(page)).toBeVisible()
   await expect(page.getByRole('button', { name: en.shell.userMenu })).toHaveText('JO')
+  await expectNoCrash(page)
+})
+
+test("what's new waits in the user menu without interrupting the visit", async ({ page }) => {
+  // The demo starts with nothing to catch up on: every note is marked as read and none is shown.
+  const saved = page.waitForRequest(request => request.url().endsWith('/api/whats-new/seen') && request.method() === 'POST')
+  await page.goto('/')
+  await explore(page)
+  await saved
+  await expect(page.getByRole('dialog', { name: en.whatsNew.title })).toHaveCount(0)
+  const avatar = page.getByRole('button', { name: en.shell.userMenu })
+  await avatar.click()
+  await page.locator('#user-menu').getByRole('button', { name: en.shell.whatsNew }).click()
+  const dialog = page.getByRole('dialog', { name: en.whatsNew.title })
+  // The first note (src/whats-new/notes/2026-11-17-whats-new.json).
+  await expect(dialog.getByRole('heading', { name: "Now we tell you what's new", level: 4 })).toBeVisible()
+  await expectAccessible(page, "what's new")
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(avatar).toBeFocused()
+  await expectNoCrash(page)
+})
+
+test('an image pasted into a comment is uploaded to the demo API and shown from it', async ({ page }) => {
+  await page.goto('/actions')
+  await explore(page)
+  await page.getByRole('link', { name: /Bike storage in the basement/ }).click()
+  const comment = page.getByLabel(en.actions.comments.new, { exact: true })
+  await comment.fill('Where the racks would go:')
+  await comment.focus()
+  // A synthetic picture drawn in the page, pasted like a screenshot.
+  await comment.evaluate(async element => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 640
+    canvas.height = 480
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('No canvas')
+    context.fillStyle = '#21639f'
+    context.fillRect(0, 0, 640, 480)
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
+    if (!blob) throw new Error('No PNG')
+    const clipboard = new DataTransfer()
+    clipboard.items.add(new File([blob], 'bike racks.png', { type: 'image/png' }))
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }))
+  })
+  await expect(comment).toHaveValue(/^Where the racks would go:\n!\[bike racks\]\(\/api\/actions\/images\/[0-9a-f-]{36}\)$/)
+  await page.getByRole('button', { name: en.actions.comments.post, exact: true }).click()
+  const image = page.locator('.action-comment-list').getByRole('img', { name: 'bike racks' })
+  await expect(image).toBeVisible()
+  await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBe(640)
+  await expectNoCrash(page)
+})
+
+test('the search at the top finds the sample data as it is typed, and lists every result on their page', async ({ page }) => {
+  await page.goto('/')
+  await explore(page)
+  const box = page.getByRole('combobox', { name: en.search.label, exact: true })
+  await box.fill('bike storage')
+  const options = page.getByRole('listbox', { name: en.search.results, exact: true }).getByRole('option')
+  await expect(options.first()).toContainText('Bike storage in the basement')
+  await expect(options.first().locator('.search-hit-kind')).toHaveText(en.search.kinds.action)
+  await expect(options.filter({ hasText: 'Bike storage survey.csv' }).locator('.search-hit-kind')).toHaveText(en.search.kinds.file)
+  await expect(options.last()).toHaveText(en.search.seeAll)
+  await expectAccessible(page, 'the search results')
+  await box.press('ArrowDown')
+  await box.press('Enter')
+  await expect(page).toHaveURL(/\/actions\/[1-9][0-9]*$/)
+  await expect(page.getByRole('heading', { name: 'Bike storage in the basement', level: 1 })).toBeVisible()
+  await expect(box).toHaveValue('')
+  // Enter without a chosen result opens the page with every result, filtered by type.
+  await box.fill('lift')
+  await box.press('Enter')
+  await expect(page).toHaveURL(/\/search\?q=lift$/)
+  const filters = page.getByRole('navigation', { name: en.search.page.filters, exact: true }).getByRole('link')
+  await expect(filters.first()).toHaveAttribute('aria-current', 'page')
+  await expectAccessible(page, 'the page of results')
+  await filters.filter({ hasText: en.search.plural.transaction }).click()
+  await expect(page).toHaveURL(/\/search\?q=lift&kind=transaction$/)
+  await expect(page.locator('main .search-list .search-hit').first()).toContainText('LIFT')
+  await expectAccessible(page, 'the transactions found')
   await expectNoCrash(page)
 })
 
