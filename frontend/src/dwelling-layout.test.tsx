@@ -113,13 +113,14 @@ test('directory uses positions instead of catalog ordering and retains contacts 
 
 test.each([[false, false], [true, false], [false, true], [true, true]])('directory heading visibility keeps every cell in place (%s, %s)', (rows, columns) => {
   const { container } = render(<NeighborsDirectory dwellings={dwellings} layout={{ ...layout(), show_row_names: rows, show_column_names: columns }} />)
-  const grid = container.querySelector('.dwelling-layout-grid')
+  const grid = container.querySelector<HTMLElement>('.dwelling-layout-grid')
   expect(grid?.querySelectorAll('.dwelling-layout-row-name')).toHaveLength(rows ? 2 : 0)
   expect(grid?.querySelectorAll('.dwelling-layout-column')).toHaveLength(columns ? 3 : 0)
   expect(grid?.children).toHaveLength(6 + (rows ? 2 : 0) + (columns ? 3 : 0) + (rows && columns ? 1 : 0))
-  expect(grid).toHaveStyle({
-    gridTemplateColumns: `${rows ? 'var(--dwelling-row-width) ' : ''}repeat(3, minmax(var(--dwelling-cell-width), 1fr))`,
-  })
+  // The declared template: the computed one resolves var(), and these custom properties come from the stylesheet.
+  expect(grid?.style.gridTemplateColumns).toBe(
+    `${rows ? 'var(--dwelling-row-width) ' : ''}repeat(3, minmax(var(--dwelling-cell-width), 1fr))`,
+  )
   expect([...grid!.querySelectorAll('[data-cell]')].map(cell => cell.getAttribute('data-cell'))).toEqual([
     'cell:block:upper:0', 'cell:block:upper:1', 'cell:block:upper:2',
     'cell:block:lower:0', 'cell:block:lower:1', 'cell:block:lower:2',
