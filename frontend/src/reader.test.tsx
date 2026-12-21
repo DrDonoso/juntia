@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { api, cache } from './api/client'
 import type { ImportOut, SummaryOut, TransactionOut } from './api/schema.gen'
 import { setLanguage } from './i18n'
+import { PrivacyContext } from './privacy'
 import { Overview, Statements, Transactions } from './reader'
 
 vi.mock('./api/client', async original => {
@@ -119,6 +120,50 @@ test('legacy ordering links retain their direction', async () => {
   expect(requests[0].get('sort')).toBe('date')
   expect(requests[0].get('direction')).toBe('asc')
   expect(screen.getByRole('columnheader', { name: 'Date' })).toHaveAttribute('aria-sort', 'ascending')
+})
+
+test('hidden advanced filters can be removed independently without losing date bounds, tags or an exact merchant', async () => {
+  renderPage(<Transactions />, '/transactions?start=&end=2026-12-30&tag=2&tag=3&merchant=Water&minimum=-50&maximum=0&merchant_exact=&page=2')
+  await screen.findByRole('table')
+  expect(screen.getByText('More filters (3)').closest('details')).not.toHaveAttribute('open')
+  expect(screen.getByText('Merchant contains: Water')).toBeVisible()
+  expect(screen.getByText('-€50.00')).toBeVisible()
+  expect(screen.getByText('€0.00')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Remove minimum amount' }))
+  await waitFor(() => expect(requests.at(-1)?.has('minimum')).toBe(false))
+  expect(screen.getByText('More filters (2)')).toBeVisible()
+  const params = requests.at(-1)!
+  expect(params.get('end')).toBe('2026-12-30')
+  expect(params.has('start')).toBe(false)
+  expect(params.getAll('tag')).toEqual(['2', '3'])
+  expect(params.has('page')).toBe(false)
+  expect(params.get('maximum')).toBe('0')
+  fireEvent.click(screen.getByRole('button', { name: 'Remove merchant text filter' }))
+  await waitFor(() => expect(requests.at(-1)?.has('merchant')).toBe(false))
+  expect(requests.at(-1)?.get('merchant_exact')).toBe('')
+})
+
+test('no matches keeps the bank balance separate from filtered totals and offers one way back to all dates', async () => {
+  summaryResponse = { ...summary, count: 0, income: '0.00', expense: '0.00', net: '0.00', monthly: [], categories: [], merchants: [] }
+  renderPage(<PrivacyContext value={true}><Overview /></PrivacyContext>, '/?minimum=500')
+  const summaryRegion = within(await screen.findByRole('region', { name: 'Financial summary' }))
+  expect(summaryRegion.getByText('As of 15/02/2027 · Not affected by filters')).toBeVisible()
+  expect(summaryRegion.getByText('€280.00')).toHaveAttribute('aria-hidden', 'true')
+  expect(screen.getByText('€500.00')).toHaveAttribute('aria-hidden', 'true')
+  const period = within(summaryRegion.getByRole('region', { name: 'Selected period and filters' }))
+  expect(period.getByText('0 transactions')).toBeVisible()
+  expect(period.queryByText('€280.00')).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Monthly trend' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'Clear filters and show all dates' })).toHaveAttribute('href', '/?start=&end=')
+})
+
+test('an empty ledger does not suggest changing filters', async () => {
+  summaryResponse = { ...summary, count: 0, balance: null, balance_date: null, coverage_start: null, coverage_end: null,
+    income: '0.00', expense: '0.00', net: '0.00', monthly: [], categories: [], merchants: [] }
+  renderPage(<Overview />)
+  expect(await screen.findByText('No data has been imported yet.')).toBeVisible()
+  expect(screen.queryByText('No transactions match these filters.')).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Clear filters and show all dates' })).toBeNull()
 })
 
 test('the overview names missing categories and merchants itself and keeps their drill-downs', async () => {

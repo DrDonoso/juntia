@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { errorMessage, readBytes } from './api/client'
-import { byteSize } from './community-action-shared'
 import { formatNumber, useI18n } from './i18n'
-import { Notice } from './shared'
+import { Notice, byteSize } from './shared'
 
 // What the viewer reads of a file and shows of a table: enough for notes and lists, and quick on a phone.
 export const PREVIEW_BYTES = 1024 * 1024

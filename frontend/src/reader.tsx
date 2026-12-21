@@ -74,7 +74,8 @@ export function Transactions({ editable = false }: { editable?: boolean }) {
             <td className="nowrap">{day(row.booking_date)}</td><td className="concept"><span>{row.description}</span>{row.merchant && <small className="muted">{row.merchant}</small>}</td>
             <td><span className="badge"><i style={{ background: categories.data?.find(c => c.id === row.category_id)?.color || '#64748b' }} />{row.category_id === null ? t('finance.uncategorized') : categories.data?.find(c => c.id === row.category_id)?.name || t('finance.categoryNumber', { id: row.category_id })}</span>
               <TransactionTags value={metadataDraft(row)} available={tags.data || []} /></td>
-            <td className={`numeric ${Number(row.amount) < 0 ? 'expense' : 'income'}`}><Money value={row.amount} /></td><td className="numeric"><Money value={row.balance_after} /></td>
+            <td className={`numeric transaction-amount ${Number(row.amount) < 0 ? 'expense' : 'income'}`}><Money value={row.amount} /></td>
+            <td className="numeric transaction-balance"><span className="mobile-label" aria-hidden="true">{t('finance.transactions.columns.balance')}</span><Money value={row.balance_after} /></td>
             <td><button className="quiet" onClick={() => setSelected(row)} aria-label={editable ? t('finance.transactions.editLabel', { date: day(row.booking_date), description: row.description }) : t('finance.transactions.detailsLabel', { date: day(row.booking_date), description: row.description })}>{editable ? t('common.edit') : t('finance.transactions.details')}</button></td>
           </tr>)}</tbody></table>
       </div>}
@@ -121,15 +122,28 @@ export function Overview() {
     {query.isPending && <Notice>{t('finance.overview.loading')}</Notice>}
     {query.error && <Notice error>{errorMessage(query.error)}</Notice>}
     {data && !query.error && <>
-      <section className="kpis" aria-label={t('finance.overview.summary')}>
-        <article className="kpi hero"><span>{t('finance.overview.balance')}</span><strong><Money value={data.balance} /></strong><small>{data.balance_date ? t('finance.overview.balanceDate', { date: day(data.balance_date) }) : t('finance.overview.noStatements')}</small></article>
-        <article className="kpi"><span>{t('finance.overview.income')}</span><strong className="income"><Money value={data.income} /></strong><small>{t('finance.overview.incomeHint')}</small></article>
-        <article className="kpi"><span>{t('finance.overview.expense')}</span><strong className="expense"><Money value={data.expense} /></strong><small>{t('finance.overview.expenseHint')}</small></article>
-        <article className="kpi"><span>{t('finance.overview.net')}</span><strong><Money value={data.net} /></strong><small>{t('finance.transactionCount', { count: data.count })}</small></article>
+      <section className="financial-summary" aria-label={t('finance.overview.summary')}>
+        <article className="kpi hero">
+          <h2>{t('finance.overview.balance')}</h2>
+          <strong><Money value={data.balance} /></strong>
+          <small>{data.balance_date ? t('finance.overview.balanceDate', { date: day(data.balance_date) }) : t('finance.overview.noStatements')}</small>
+        </article>
+        <section className="period-summary card" aria-label={t('finance.overview.period')}>
+          <h2>{t('finance.overview.period')}</h2>
+          <div className="kpis">
+            <article className="kpi"><span>{t('finance.overview.income')}</span><strong className="income"><Money value={data.income} /></strong><small>{t('finance.overview.incomeHint')}</small></article>
+            <article className="kpi"><span>{t('finance.overview.expense')}</span><strong className="expense"><Money value={data.expense} /></strong><small>{t('finance.overview.expenseHint')}</small></article>
+            <article className="kpi"><span>{t('finance.overview.net')}</span><strong><Money value={data.net} /></strong><small>{t('finance.transactionCount', { count: data.count })}</small></article>
+          </div>
+        </section>
       </section>
       <p className="coverage">{data.coverage_end ? t('finance.overview.coverage', { date: day(data.coverage_end) }) : t('finance.overview.noData')}</p>
       {data.balance_date && data.balance === null && <Notice error>{t('finance.overview.balanceConflict')}</Notice>}
-      <div className="dashboard-grid">
+      {data.count === 0 && data.coverage_end && <section className="card empty">
+        <p>{t('finance.transactions.empty')}</p>
+        <Link className="button secondary" to="/?start=&end=">{t('finance.overview.clearFilters')}</Link>
+      </section>}
+      {data.count > 0 && <div className="dashboard-grid">
         <section className="card"><header><h2>{t('finance.overview.monthly.title')}</h2><span className="muted">{t('finance.overview.monthly.subtitle')}</span></header>
           {data.monthly.length ? <><div className="chart" inert={privateValues} aria-hidden={privateValues || undefined}><ResponsiveContainer width="100%" height={260}>
             <BarChart barGap={8} barCategoryGap="15%" data={data.monthly.map(row => ({ ...row, income: Number(row.income), expense: Number(row.expense) }))}>
@@ -151,7 +165,7 @@ export function Overview() {
           </> : <p className="empty">{t('finance.overview.categories.empty')}</p>}
         </section>
         <section className="card providers-card"><header><h2>{t('finance.overview.merchants.title')}</h2></header><ul className="breakdown">{data.merchants.map(row => <li key={row.merchant}><Link className="breakdown-link" to={merchantPath(row.merchant)}><span className="sr-only">{t('finance.overview.merchants.view')}</span>{' '}<span className="breakdown-label">{merchantName(row)}</span><strong><Money value={row.amount} /></strong></Link></li>)}</ul>{!data.merchants.length && <p className="empty">{t('finance.overview.merchants.empty')}</p>}</section>
-      </div>
+      </div>}
     </>}
   </>
 }

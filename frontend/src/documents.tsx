@@ -7,13 +7,13 @@ import type {
   DocumentBrowseOut, DocumentEventOut, DocumentExcerpt, DocumentFolderInfoOut, DocumentFolderOut, DocumentFolderRef, DocumentHistoryPage,
   DocumentInfoOut, DocumentLimitsOut, DocumentOut, DocumentSearchPage, DocumentTextOut, DocumentTreeFolderOut, DocumentVersionOut,
 } from './api/schema.gen'
-import { useReaderAuth } from './auth'
-import { ActionTime, byteSize } from './community-action-shared'
-import { extensionOf, uploads, useUploads, type UploadEntry } from './document-upload'
+import { ActionTime } from './community-action-shared'
+import { extensionOf } from './document-upload'
+import { uploads, useUploads } from './uploads'
 import { FilePreview, opensInViewer, plainClick, type PreviewFile } from './file-preview'
 import { compareText, dateTimeFormat, formatNumber, useI18n, type Translate } from './i18n'
 import { Icon, type IconName } from './icons'
-import { Modal, Notice, Pagination, authorName, useAction, useFeatures } from './shared'
+import { Modal, Notice, Pagination, authorName, byteSize, useAction, useFeatures } from './shared'
 
 export type DocumentKind = DocumentOut['kind']
 export type DocumentItem = { kind: 'folder'; value: DocumentFolderOut } | { kind: 'file'; value: DocumentOut }
@@ -99,9 +99,6 @@ export function DocumentsPage() {
 function DocumentsBrowser() {
   const { t } = useI18n()
   const params = useParams()
-  const reader = useReaderAuth()
-  const identity = reader.data?.authenticated ? String(reader.data.user_id) : null
-  useEffect(() => { if (identity !== null) uploads.claim(identity) }, [identity])
   const folderId = folderParam(params.folderId)
   if (folderId === undefined) return <section className="card"><Notice error>{t('errors.codes.document_folder_not_found')}</Notice>
     <Link to="/documents">{t('documents.backToRoot')}</Link></section>
@@ -151,6 +148,7 @@ function accept(limits: DocumentLimitsOut): string {
 function FolderView({ folderId }: { folderId: number | null }) {
   const { t } = useI18n()
   const query = useBrowse(folderId)
+  const recent = new Set(useUploads().flatMap(entry => entry.result ? [entry.result.id] : []))
   const [params, setParams] = useSearchParams()
   // The search covers all of Documents, wherever it is typed; the address keeps it for Back.
   const search = params.get('q') ?? '', q = search.trim(), searchPage = pageParam(params.get('page'))
@@ -244,7 +242,6 @@ function FolderView({ folderId }: { folderId: number | null }) {
       </div>
     </div>
     <p className="notice documents-public"><Icon name="info" size={16} />{t('documents.publicNotice')}</p>
-    <UploadQueue />
     {message && <Notice>{message}</Notice>}
     {query.isPending && <Notice>{t('documents.loading')}</Notice>}
     {query.error && <section className="card">
@@ -283,7 +280,7 @@ function FolderView({ folderId }: { folderId: number | null }) {
             ? <p className="empty">{searchPage > 1 ? t('documents.search.emptyPage') : t('documents.search.empty', { query: q })}</p>
             : <ul className="document-grid" aria-label={t('documents.search.listLabel', { query: q })} aria-busy={results.isFetching}
               data-selecting={chosen.length > 0 || undefined}>
-              {matches.map(item => <DocumentCard key={itemKey(item)} item={item} selected={selected.has(itemKey(item))}
+              {matches.map(item => <DocumentCard key={itemKey(item)} item={item} selected={selected.has(itemKey(item))} recent={item.kind === 'file' && recent.has(item.value.id)}
                 toggle={() => toggle(item)} act={action => act(action, item)} newVersion={newVersion}
                 view={file => { setMessage(''); setDialog({ kind: 'view', file }) }} location={locations.get(itemKey(item))}
                 excerpt={excerpts.get(itemKey(item))} />)}
@@ -292,7 +289,7 @@ function FolderView({ folderId }: { folderId: number | null }) {
             label={t('documents.search.pagination')} />}
         </> : items.length === 0 ? <p className="empty">{folderId === null ? t('documents.empty.root') : t('documents.empty.folder')}</p>
           : <ul className="document-grid" aria-label={t('documents.list.label', { folder: folderName })} data-selecting={chosen.length > 0 || undefined}>
-            {items.map(item => <DocumentCard key={itemKey(item)} item={item} selected={selected.has(itemKey(item))}
+            {items.map(item => <DocumentCard key={itemKey(item)} item={item} selected={selected.has(itemKey(item))} recent={item.kind === 'file' && recent.has(item.value.id)}
               toggle={() => toggle(item)} act={action => act(action, item)} newVersion={newVersion}
               view={file => { setMessage(''); setDialog({ kind: 'view', file }) }} />)}
           </ul>}
@@ -416,8 +413,8 @@ export function ItemMenu({ label, options }: { label: string; options: MenuOptio
   </div>
 }
 
-function DocumentCard({ item, selected, toggle, act, newVersion, view, location, excerpt }: {
-  item: DocumentItem; selected: boolean; toggle: () => void
+function DocumentCard({ item, selected, recent, toggle, act, newVersion, view, location, excerpt }: {
+  item: DocumentItem; selected: boolean; recent: boolean; toggle: () => void
   act: (action: 'rename' | 'move' | 'delete' | 'info') => void; newVersion: (file: DocumentOut) => void
   view: (file: PreviewFile) => void
   // The folders above a search result.
@@ -458,8 +455,10 @@ function DocumentCard({ item, selected, toggle, act, newVersion, view, location,
   if (item.kind === 'file' ? item.value.can_manage : item.value.can_delete) {
     options.push({ id: 'delete', label: t('documents.menu.delete'), icon: 'trash', danger: true, run: () => act('delete') })
   }
-  return <li className={`document-card${selected ? ' selected' : ''}`}>
-    <input type="checkbox" className="document-check" checked={selected} onChange={toggle} aria-label={t('documents.card.select', { name })} />
+  return <li className={`document-card${selected ? ' selected' : ''}`} data-uploaded={recent || undefined}>
+    <label className="document-check-target">
+      <input type="checkbox" className="document-check" checked={selected} onChange={toggle} aria-label={t('documents.card.select', { name })} />
+    </label>
     {item.kind === 'folder'
       ? <Link className="document-open" to={`/documents/folders/${item.value.id}`}>
         <Icon name="folder" size={40} className="document-icon document-icon-folder" /><span className="document-name">{name}</span></Link>
@@ -504,61 +503,6 @@ function SelectionBar({ items, limits, clear }: { items: DocumentItem[]; limits:
     {!tooMany && tooLarge && <Notice error>{t('documents.selection.tooLarge', {
       files: formatNumber(limits.archive_max_files), size: byteSize(limits.archive_max_bytes),
     })}</Notice>}
-  </section>
-}
-
-function uploadStatus(entry: UploadEntry, translate: Translate): string {
-  switch (entry.state) {
-    case 'waiting': return translate('documents.uploads.states.waiting')
-    case 'uploading': return translate('documents.uploads.states.uploading', {
-      sent: byteSize(entry.sent), total: byteSize(entry.file.size),
-      percent: formatNumber(entry.file.size ? entry.sent / entry.file.size : 1, { style: 'percent' }),
-    })
-    case 'checking': return translate('documents.uploads.states.checking')
-    case 'done': return translate('documents.uploads.states.done', { name: entry.result?.name ?? entry.file.name })
-    case 'cancelled': return translate('documents.uploads.states.cancelled')
-    case 'failed': return translate('documents.uploads.states.failed')
-  }
-}
-
-function uploadProblem(entry: UploadEntry, translate: Translate): string {
-  if (entry.problem === 'unsupported') return translate('documents.uploads.problems.unsupported')
-  if (entry.problem === 'empty') return translate('documents.uploads.problems.empty')
-  if (entry.problem === 'too_large') return translate('documents.uploads.problems.tooLarge', { size: byteSize(entry.limitBytes) })
-  return errorMessage(entry.error)
-}
-
-function UploadQueue() {
-  const { t } = useI18n()
-  const entries = useUploads(), heading = useId()
-  if (!entries.length) return null
-  const finished = entries.some(entry => entry.state === 'done' || entry.state === 'cancelled')
-  return <section className="card document-uploads" aria-labelledby={heading}>
-    <div className="documents-browser-header">
-      <h2 id={heading}>{t('documents.uploads.title')}</h2>
-      {finished && <button type="button" className="quiet" onClick={() => uploads.clearFinished()}>{t('documents.uploads.clear')}</button>}
-    </div>
-    <p className="muted">{t('documents.uploads.keepOpen')}</p>
-    <ul className="document-upload-list">{entries.map(entry => {
-      const active = entry.state === 'waiting' || entry.state === 'uploading' || entry.state === 'checking'
-      return <li key={entry.key} data-state={entry.state}>
-        <div className="document-upload-info">
-          <strong className="document-name">{entry.file.name}</strong>
-          <span className="muted">{t('documents.uploads.destination', { folder: entry.destination })}</span>
-        </div>
-        {entry.state !== 'failed' && entry.state !== 'cancelled' && <progress max={entry.file.size || 1} value={entry.state === 'done' ? entry.file.size || 1 : entry.sent}
-          aria-label={t('documents.uploads.progress', { name: entry.file.name })} />}
-        <p className="muted" role="status">{uploadStatus(entry, t)}</p>
-        {entry.state === 'failed' && <Notice error>{uploadProblem(entry, t)}</Notice>}
-        <div className="inline">
-          {entry.state === 'failed' && !entry.problem && <button type="button" className="secondary" onClick={() => uploads.retry(entry.key)}>
-            <Icon name="refresh" size={16} />{t('documents.uploads.retry')}</button>}
-          {active && <button type="button" className="secondary" onClick={() => uploads.cancel(entry.key)}>{t('documents.uploads.cancel')}</button>}
-          {!active && <button type="button" className="quiet" onClick={() => uploads.dismiss(entry.key)}
-            aria-label={t('documents.uploads.dismissLabel', { name: entry.file.name })}>{t('documents.uploads.dismiss')}</button>}
-        </div>
-      </li>
-    })}</ul>
   </section>
 }
 

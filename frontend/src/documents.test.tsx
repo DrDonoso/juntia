@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
@@ -9,7 +9,7 @@ import type {
   ActorOut, DocumentBrowseOut, DocumentDeletionOut, DocumentEventOut, DocumentFileMatch, DocumentFolderMatch, DocumentFolderOut, DocumentInfoOut,
   DocumentLimitsOut, DocumentOut, DocumentSearchPage, DocumentTreeFolderOut, DocumentUploadIn, DocumentVersionOut, FeatureFlagsOut, UserAuthOut,
 } from './api/schema.gen'
-import { uploads } from './document-upload'
+import { UploadQueue } from './upload-queue'
 import { DocumentsPage, eventText, folderOptions } from './documents'
 import { DeletedDocumentsPage } from './documents-admin'
 import { I18nRoot, t } from './i18n'
@@ -67,6 +67,7 @@ const tree: DocumentTreeFolderOut[] = [
 
 let features: FeatureFlagsOut, browse: DocumentBrowseOut, events: DocumentEventOut[], deletions: DocumentDeletionOut[]
 let search: DocumentSearchPage
+let uploaded: DocumentOut | Promise<DocumentOut>
 // Replies to writes, by "METHOD /path".
 let writes: Record<string, (body: unknown) => unknown>
 const defaults = cache.getDefaultOptions()
@@ -85,6 +86,7 @@ beforeEach(() => {
   cache.setDefaultOptions({ queries: { retry: false }, mutations: { retry: false } })
   features = { coefficient: true, actions: true, events: true, documents: true, google_login: false }
   browse = { folder: null, path: [], folders: [folder], files: [docx, pdf], limits, policy: 'creator' }
+  uploaded = { ...pdf, id: 20, name: 'Plan.pdf' }
   events = []
   deletions = []
   search = { total: 0, page: 1, pages: 1, folders: [], files: [], pending: 0 }
@@ -101,7 +103,7 @@ beforeEach(() => {
     }
     const chunk = /^\/documents\/uploads\/([^/]+)\/content\?offset=(\d+)$/.exec(url)
     if (method === 'PUT' && chunk) return { id: chunk[1], received: Number(chunk[2]) + (body as Blob).size }
-    if (method === 'POST' && /^\/documents\/uploads\/[^/]+\/complete$/.test(url)) return { ...pdf, id: 20, name: 'Plan.pdf' }
+    if (method === 'POST' && /^\/documents\/uploads\/[^/]+\/complete$/.test(url)) return uploaded
     if (method !== 'GET') throw new Error(`Unexpected API request: ${method} ${url}`)
     if (url === '/features') return features
     if (url === '/auth/session') return session
@@ -118,13 +120,14 @@ beforeEach(() => {
   })
 })
 afterEach(() => {
-  cleanup(); uploads.reset(); cache.clear(); cache.setDefaultOptions(defaults); vi.restoreAllMocks(); vi.unstubAllGlobals()
+  cleanup(); cache.clear(); cache.setDefaultOptions(defaults); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals()
   localStorage.removeItem('juntia_document_history_hidden')
   Reflect.deleteProperty(navigator, 'pdfViewerEnabled')
 })
 
 function page(children: ReactNode = null, address = '/documents') {
   render(<I18nRoot><QueryClientProvider client={cache}><MemoryRouter initialEntries={[address]}>
+    <UploadQueue />
     {children ?? <Routes>
       <Route path="/documents" element={<DocumentsPage />} />
       <Route path="/documents/folders/:folderId" element={<DocumentsPage />} />
@@ -457,17 +460,22 @@ test('history entries explain what happened together with a folder', () => {
   expect(eventText(event(5, 'version_purged', ana, { number: 1, size: KiB }), false, t)).toBe('Deleted version 1 (1 KiB) permanently.')
 })
 
-test('chosen files join the upload queue, and files that would be refused are explained without sending them', async () => {
-  const user = userEvent.setup()
+test('confirmed uploads clear themselves after five seconds but refused files stay until dismissed', async () => {
   page()
   await grid()
   const video = new File(['x'], 'party.mov')
   Object.defineProperty(video, 'size', { value: 2048 * MiB })
-  fireEvent.change(screen.getByLabelText('Files to upload'), { target: { files: [
+  vi.useFakeTimers()
+  await act(async () => { fireEvent.change(screen.getByLabelText('Files to upload'), { target: { files: [
     new File(['%PDF-1.7 plan'], 'Plan.pdf'), new File(['MZ'], 'setup.exe'), new File([], 'empty.txt'), video,
-  ] } })
+  ] } }) })
   const queue = within(screen.getByRole('region', { name: 'Uploads' }))
-  expect(await queue.findByText('Uploaded as “Plan.pdf”.')).toBeVisible()
+  expect(queue.getByText('Uploaded as “Plan.pdf”.')).toBeVisible()
+  const link = queue.getByRole('link', { name: 'View file: Plan.pdf' })
+  expect(link).toHaveAttribute('href', '/documents?file=20')
+  expect(queue.queryByRole('progressbar')).toBeNull()
+  expect(queue.queryByText(/Keep this tab open/)).toBeNull()
+  expect(queue.queryByText('Clear finished')).toBeNull()
   expect(queue.getByText(/^This type of file is not accepted/)).toBeVisible()
   expect(queue.getByText('The file is empty.')).toBeVisible()
   expect(queue.getByText('The file is larger than 1 GiB, the limit for this type of file.')).toBeVisible()
@@ -477,10 +485,53 @@ test('chosen files join the upload queue, and files that would be refused are ex
     upload_id: expect.any(String), name: 'Plan.pdf', size: 13, folder_id: null,
   }, expect.any(AbortSignal)]])
   expect(queue.queryByRole('button', { name: 'Retry' })).toBeNull()
-  await user.click(queue.getByRole('button', { name: 'Clear finished' }))
-  expect(queue.queryByText('Plan.pdf')).toBeNull()
-  await user.click(queue.getByRole('button', { name: 'Dismiss setup.exe' }))
+  act(() => link.focus())
+  act(() => vi.advanceTimersByTime(5500))
+  expect(link).toHaveFocus()
+  act(() => link.blur())
+  act(() => vi.advanceTimersByTime(4999))
+  expect(link).toBeVisible()
+  act(() => vi.advanceTimersByTime(1))
+  expect(link).not.toBeInTheDocument()
+  expect(queue.getAllByRole('alert')).toHaveLength(3)
+  fireEvent.click(queue.getByRole('button', { name: 'Dismiss setup.exe' }))
   expect(queue.queryByText('setup.exe')).toBeNull()
+})
+
+test('sending all bytes is not a save: checking has no full bar and the server supplies the final name', async () => {
+  page()
+  await grid()
+  let complete: (result: DocumentOut) => void = () => { throw new Error('Upload not started') }
+  uploaded = new Promise(resolve => { complete = resolve })
+  fireEvent.change(screen.getByLabelText('Files to upload'), { target: { files: [new File(['pdf'], 'Acta.pdf')] } })
+  expect(screen.getByRole('progressbar')).toBeVisible()
+  expect(await screen.findByText(/Checking the file/)).toBeVisible()
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  expect(screen.queryByRole('link', { name: /^View file:/ })).toBeNull()
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false)
+  const saved = { ...pdf, id: 21, name: 'Acta (2).pdf' }
+  browse = { ...browse, files: [...browse.files, saved] }
+  complete(saved)
+  expect(await screen.findByRole('link', { name: 'View file: Acta (2).pdf' })).toHaveAttribute('href', '/documents?file=21')
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true)
+  const file = await (await grid()).findByRole('link', { name: saved.name })
+  expect(file.closest('li')).toHaveAttribute('data-uploaded')
+})
+
+test('the server can refuse a file after transfer without offering to resend the same invalid file', async () => {
+  page()
+  await grid()
+  let refuse: (error: ApiError) => void = () => { throw new Error('Upload not started') }
+  uploaded = new Promise((_, reject) => { refuse = reject })
+  fireEvent.change(screen.getByLabelText('Files to upload'), { target: { files: [new File(['bad'], 'Broken.pdf')] } })
+  await screen.findByText(/Checking the file/)
+  refuse(new ApiError('document_type_mismatch', 415))
+  expect(await screen.findByRole('alert')).toHaveTextContent(t('errors.codes.document_type_mismatch'))
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull()
+  expect(screen.queryByRole('link', { name: /^View file:/ })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss Broken.pdf' }))
+  expect(screen.queryByRole('region', { name: 'Uploads' })).toBeNull()
 })
 
 test('with Documents turned off the page explains it instead of loading documents', async () => {

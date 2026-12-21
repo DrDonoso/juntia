@@ -103,6 +103,23 @@ test('requires a channel and sends the complete contact form without an author',
   })
 })
 
+test('closing an edited contact offers to keep the draft, but reverting all changes needs no confirmation', async () => {
+  const user = userEvent.setup()
+  page()
+  await contactAction(user, 'Edit')
+  const dialog = within(screen.getByRole('dialog', { name: 'Edit contact' }))
+  const notes = dialog.getByRole('textbox', { name: 'Notes' })
+  await user.type(notes, ' New detail')
+  await user.click(dialog.getByRole('button', { name: 'Close' }))
+  expect(screen.getByRole('dialog', { name: 'Discard changes?' })).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+  expect(notes).toHaveValue('Afternoons only New detail')
+  fireEvent.change(notes, { target: { value: contact.notes } })
+  await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(vi.mocked(api).mock.calls.some(([, method]) => method === 'PATCH')).toBe(false)
+})
+
 test('a conflict keeps the draft and requires an explicit current-version reload', async () => {
   const user = userEvent.setup()
   const original = vi.mocked(api).getMockImplementation()!

@@ -1,7 +1,6 @@
 import { useId, useMemo } from 'react'
-import { byteSize } from './community-action-shared'
 import { formatNumber, useI18n } from './i18n'
-import { InfoTip, Notice } from './shared'
+import { InfoTip, Notice, byteSize } from './shared'
 
 const MIB = 1024 * 1024
 // The slider stops at round sizes: these multiples of 1, 10 and 100 MiB, GiB and TiB.

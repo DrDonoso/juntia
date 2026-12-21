@@ -55,7 +55,7 @@ test.afterEach(async ({ page }) => {
   expect((await page.request.post('/api/admin/test-reset-login-attempts', { headers })).status()).toBe(204)
 })
 
-test('neighbors share folders and files, preview PDFs, follow their history and download them together', async ({ page: admin, browser }) => {
+test('neighbors share folders and files, preview PDFs, follow their history and download them together', async ({ page: admin, browser }, testInfo) => {
   test.skip(Boolean(process.env.E2E_BASE_URL), 'Requires disposable data and the synthetic mailbox')
   test.setTimeout(180_000)
   const errors: string[] = []
@@ -100,9 +100,13 @@ test('neighbors share folders and files, preview PDFs, follow their history and 
     const queue = ana.getByRole('region', { name: 'Uploads' })
     await expect(queue.getByText('Uploaded as “General meeting.pdf”.')).toBeVisible()
     await expect(queue.getByText('Uploaded as “Rules.txt”.')).toBeVisible()
+    await expect(queue.getByRole('link', { name: 'View file: Rules.txt' })).toHaveAttribute('href', /^\/documents\/folders\/\d+\?file=\d+$/)
+    await expect(queue.getByRole('progressbar')).toHaveCount(0)
+    await expect(queue.getByText(/Keep this tab open/)).toHaveCount(0)
     await expect(queue.getByText(/^This type of file is not accepted/)).toBeVisible()
     const folder = ana.getByRole('list', { name: 'Folders and files in Minutes 2026' })
     await expect(folder.getByRole('listitem')).toHaveCount(2)
+    await ana.screenshot({ path: testInfo.outputPath('documents-result.png'), animations: 'disabled' })
     // Text files open in the portal's own viewer.
     await folder.getByRole('link', { name: 'Preview Rules.txt' }).click()
     const viewer = ana.getByRole('dialog', { name: 'Rules.txt' })
@@ -111,6 +115,8 @@ test('neighbors share folders and files, preview PDFs, follow their history and 
     // Like any dialog, a click outside it closes the viewer.
     await ana.mouse.click(5, 5)
     await expect(viewer).toHaveCount(0)
+    await expect(queue.getByText(/Uploaded as/)).toHaveCount(0, { timeout: 8000 })
+    await expect(queue.getByText(/^This type of file is not accepted/)).toBeVisible()
     const previewPath = await folder.getByRole('link', { name: 'Preview General meeting.pdf' }).getAttribute('href')
     expect(previewPath).toMatch(/^\/api\/documents\/versions\/[0-9a-f-]{36}\/preview$/)
     const preview = await ana.request.get(previewPath ?? '')
@@ -214,8 +220,8 @@ test('neighbors share folders and files, preview PDFs, follow their history and 
     // The administrator follows how the text of the files is read for the search.
     await admin.getByRole('navigation', { name: 'Administration navigation' }).getByRole('link', { name: 'Document reading', exact: true }).click()
     await expect(admin.getByRole('heading', { name: 'Document reading', level: 1 })).toBeVisible()
-    await expect(admin.getByText('2 of 2 files read')).toBeVisible({ timeout: 15_000 })
-    await expect(admin.getByRole('progressbar', { name: 'Files read' })).toHaveAttribute('aria-valuenow', '2')
+    await expect(admin.getByText('2 of 2 files processed')).toBeVisible({ timeout: 15_000 })
+    await expect(admin.getByRole('progressbar', { name: 'Files processed' })).toHaveAttribute('aria-valuenow', '2')
     const reading = admin.getByRole('list', { name: 'Files: Every file' })
     await expect(reading.getByRole('listitem')).toHaveCount(2)
     await expect(reading.getByText('Community rules.txt', { exact: true })).toBeVisible()

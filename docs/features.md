@@ -245,8 +245,10 @@ the original PDFs belong to the administration; see
 
 - The period defaults to the current calendar year (1 January to 31 December, in the browser's
   time zone). Dates in the address override it, and clearing a date leaves that end open.
-- Cards show the **observed bank balance** with its date, the income, expenses and net flow of the
-  period, and **Data available up to**, the latest booking date in the ledger.
+- **Latest bank balance** is the balance observed on the latest booking date in the whole ledger.
+  It and **Data available up to** do not change with the filters. **Selected period and filters**
+  groups the income, expenses and net flow of the matching transactions. When nothing matches,
+  you can clear the filters and show all dates; an empty ledger says that nothing has been imported.
 - **Monthly trend** compares income and expenses per month; net flow is green when positive, red
   when negative and neutral at zero.
 - **Expenses by category** shows each category's share of the period's expenses, uncategorized
@@ -259,8 +261,10 @@ the original PDFs belong to the administration; see
 ### Transactions
 
 - Filters: dates, a description search, category (including **Uncategorized**), tag, type (income
-  or expenses) and, under **More filters**, merchant and minimum and maximum amounts.
+  or expenses) and, under **More filters**, merchant and minimum and maximum amounts. Here and
+  on **Overview**, these extra filters stay visible when folded and can be removed individually.
 - Columns can be sorted by date, original description, category and tags, amount and balance after.
+  On narrow screens each transaction fits in one card, with the same sorting and details.
 - Pages of 50 transactions, in euros. Each transaction opens a dialog with its booking and value
   dates, amount, balance after and identifier.
 - Same-day transactions follow the bank's order (see
@@ -320,7 +324,8 @@ characters of Markdown. See [Markdown and images](#markdown-and-images).
 - The **List** shows open actions by default. Search the title and description, filter by status
   and by labels (all selected labels must match), and choose **Open**, **All** or **Closed**. Sort
   by action title, status or last activity (click again to reverse); 20 actions per page. Filters
-  and sorting stay in the address when you open an action or switch views.
+  and sorting stay in the address when you open an action or switch views. On a phone the title,
+  status control, activity and counts stack together without horizontal scrolling.
 - The **Kanban** board has one column per status, ordered by recent activity, with its own pages of
   20 cards and counts that cover every match. Drag cards between columns on desktop, or use the
   status selector on each card (touch and keyboard). Closed columns accept drops even while their
@@ -374,9 +379,9 @@ sites open in a new tab, and headings are shown smaller than the page's own head
 ### Attachments
 
 - Save the action first, then use **Upload PDF** in **Attachments**. You can select several PDFs at
-  once, also from Android and iOS file pickers; each is uploaded right away, on its own. Failures
-  name the affected file and offer **Retry** without sending the others again. Keep the page open
-  while uploading: there is no background upload.
+  once, also from Android and iOS file pickers. They upload one at a time, even if you move to
+  another page in Juntia. Keep the tab open and stay signed in. Progress and any failures appear
+  above the page, with a link to the action. **Retry** sends only the affected file when possible.
 - Each PDF may be up to **20 MiB** (20,971,520 bytes) and each action may have **20 active PDFs**.
   Scanned documents are fine; no parser, OCR or AI reads attachments. Only PDFs are accepted.
 - Each PDF also counts against the [storage quotas](deployment.md#storage-quotas-and-purging): a
@@ -526,9 +531,11 @@ PDFs attached to actions.
   and each video 1 GiB by default; administrators change these sizes in
   [Storage](#storage). Files of other types, empty or too large are explained in the
   upload list without sending them.
-- **Uploads** shows the progress of each file. Uploads go on while you move around Juntia, and the
-  browser asks before closing the page while some are unfinished. An interrupted upload continues
-  where it stopped when you **Retry** it within a day.
+- **Uploads** shows progress throughout Juntia. The bar tracks bytes sent; checking the file and
+  retrying a connection have separate messages. Keep the tab open and stay signed in. Once a file
+  is saved, its card is highlighted and a confirmation with **View file** clears after five seconds
+  unless focused. Searching by content can take longer. Errors stay until dismissed or resolved.
+  An interrupted upload continues where it stopped when you **Retry** it within a day.
 - The **eye** shows a file in Juntia's own viewer, with its download: PDFs in the browser's PDF
   viewer, pictures, videos, and text and CSV files, CSV files as a table, in the encoding they were
   saved with (large text files show their first MiB). On phones and tablets, and in browsers that
@@ -675,7 +682,9 @@ and delete any contact, whatever the state of the Actions switch.
 - A contact has a name (required) and a company or service (up to 150 characters each), one email
   and one phone (at least one of the two), plain-text notes (up to 20,000 characters) and up to 30
   colored tags. Creating a contact never creates or invites an account.
-- Invalid fields are highlighted one by one, without losing the draft.
+- Invalid fields are highlighted one by one, without losing the draft. As in the action editor,
+  closing a changed form with Escape, Cancel, the close button or a click outside offers **Keep
+  editing** or **Discard changes**. Unchanged forms close immediately.
 - Search covers every field and tag, ignoring case and accents, and also matches formatted phone
   numbers. Column headers sort in either direction, with empty values last. Pages hold 50 contacts;
   the search, sorting and page stay in the address. Narrow screens show cards instead of the table.
@@ -937,9 +946,10 @@ name and history stay. The page keeps working while Documents is off.
 documents for their [search](#folders-and-files), with the documents that already existed when the
 feature arrived included:
 
-- **Progress**: how many files have been read, with a bar, and which one is being read and since
-  when. It counts the files with text, without text, that could not be read, waiting, read with OCR
-  or only in part (very long files), and those found by name only (videos and HEIC pictures).
+- **Progress**: how many files have been processed, including unsuccessful attempts, and which
+  one is being read and since when. **Show failed files** filters the list to the failures. The
+  breakdown distinguishes files with text, without text, that could not be read, waiting, read
+  with OCR or only in part (very long files), and those found by name only (videos and HEIC pictures).
 - Whether OCR is available, with the version of Tesseract and its model, which follows the
   server's language (`APP_LANGUAGE`). Without it, scanned pages and pictures wait until it is
   installed.

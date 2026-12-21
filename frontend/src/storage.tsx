@@ -6,12 +6,11 @@ import type {
   ActionAttachmentOut, CommunityStorageOut, DiskSpaceOut, ResidentStorageOut, StorageOut, StorageUsageOut, StoredAttachmentOut,
   StoredAttachmentPage, StoredImageOut, StoredImagePage,
 } from './api/schema.gen'
-import { byteSize } from './community-action-shared'
 import { DocumentLimitsCard, DocumentStorageCard, PreviousDocumentVersions } from './documents-admin'
 import { PreviewLink } from './file-preview'
 import { compareText, dateTimeFormat, formatNumber, useI18n } from './i18n'
 import { Icon } from './icons'
-import { Modal, Notice, Pagination, SortableHeader, authorName, connectionTime, useAction, useTableSort } from './shared'
+import { Modal, Notice, Pagination, SortableHeader, authorName, byteSize, connectionTime, useAction, useTableSort } from './shared'
 
 type Level = 'normal' | 'warning' | 'full'
 type NeighborColumn = 'neighbor' | 'active' | 'withdrawn' | 'images' | 'quota' | 'documents'
