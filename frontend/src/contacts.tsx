@@ -7,7 +7,7 @@ import { ContactTagPicker, Tags, appendContactTag, type ContactTagChoice } from 
 import { useI18n } from './i18n'
 import { Icon } from './icons'
 import type { ContactEventOut, ContactHistoryPage, ContactOut, ContactPage, ContactSnapshot, ContactTagIn, ContactTagOut } from './api/schema.gen'
-import { EmailContact, Modal, Notice, Pagination, PhoneField, PhoneLink, RequiredMark, authorName, connectionTime, focusFormField, hasControlCharacters, phoneValidationMessage, useAction } from './shared'
+import { EmailContact, Modal, Notice, Pagination, PhoneField, PhoneLink, RequiredMark, authorName, connectionTime, focusFormField, hasControlCharacters, phoneValidationMessage, useAction, useDraftGuard } from './shared'
 
 export { tagTextColor } from './contact-tags'
 const sortFields = {
@@ -118,6 +118,7 @@ function ContactForm({ value, close }: { value: ContactOut | null; close: () => 
   const [errors, setErrors] = useState<ContactErrors>({})
   const [validated, setValidated] = useState(false)
   const [tagInput, setTagInput] = useState('')
+  const guard = useDraftGuard(!!tagInput.trim() || JSON.stringify(draft) !== JSON.stringify(draftFor(base)), close)
   const tags = useTags(), action = useAction(['contacts'])
   const available = tags.data || value?.tags || []
   const formId = useId()
@@ -141,7 +142,7 @@ function ContactForm({ value, close }: { value: ContactOut | null; close: () => 
     setTagInput('')
     return true
   }
-  return <Modal title={value ? t('contacts.form.editTitle') : t('contacts.form.newTitle')} close={close} disabled={action.busy} className="contact-modal">
+  return <Modal title={value ? t('contacts.form.editTitle') : t('contacts.form.newTitle')} close={guard.dismiss} disabled={action.busy} className="contact-modal">
     <form className="contact-form" noValidate onSubmit={event => {
       event.preventDefault()
       if (action.busy || stale) return
@@ -208,8 +209,9 @@ function ContactForm({ value, close }: { value: ContactOut | null; close: () => 
         setBase(latest); setCurrent(latest)
       })}>{t('contacts.form.reloadCurrent')}</button>}
       <div className="inline"><button disabled={action.busy || tags.isPending || !!tags.error || stale}>{action.busy ? t('common.saving') : t('contacts.form.save')}</button>
-        <button type="button" className="secondary" disabled={action.busy} onClick={close}>{t('common.cancel')}</button></div>
+        <button type="button" className="secondary" disabled={action.busy} onClick={guard.dismiss}>{t('common.cancel')}</button></div>
     </form>
+    {guard.confirmation}
   </Modal>
 }
 

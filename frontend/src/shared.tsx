@@ -6,11 +6,24 @@ import { api, cache, errorMessage, refreshEventData } from './api/client'
 import type { ActorOut, CatalogOut, FeatureFlagsOut, GeneralSettings } from './api/schema.gen'
 import { PrivateValue } from './privacy'
 import { Icon } from './icons'
-import { dateTimeFormat, numberFormat, t, upperCase, useI18n, type Translate } from './i18n'
+import { dateTimeFormat, formatNumber, numberFormat, t, upperCase, useI18n, type Translate } from './i18n'
 
 // Formatters use the active language; components showing them re-render on a language switch.
 export const money = (value: string | number | null) => value === null ? '—'
   : numberFormat({ style: 'currency', currency: 'EUR' }).format(Number(value))
+const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'] as const
+
+/** Sizes in binary units (1 KiB = 1024 B), like the server's MiB settings, in the active language. */
+export function byteSize(size: number): string {
+  let value = size, unit = 0
+  // Compare the rounded value, so 1,048,575 bytes read "1 MiB" rather than "1,024 KiB".
+  while (unit < BYTE_UNITS.length - 1 && Math.round(Math.abs(value) * 100) / 100 >= 1024) {
+    value /= 1024
+    unit++
+  }
+  return `${formatNumber(value, { maximumFractionDigits: unit === 0 ? 0 : 2 })} ${BYTE_UNITS[unit]}`
+}
+
 // Both supported locales (en-GB, es-ES) write calendar dates day-first: DD/MM/YYYY.
 export const day = (value: string | null) => value ? value.slice(0, 10).split('-').reverse().join('/') : '—'
 export const coefficientPercent = (value: string | null) => value === null ? t('common.notSet')
@@ -305,11 +318,38 @@ export function Modal({ title, close, children, disabled = false, className, res
     {children}
   </dialog>
 }
-export function Filters({ defaultPeriod }: { defaultPeriod?: DatePeriod }) {
+
+/** All ways out of an editor share this guard. A successful save still closes directly. */
+export function useDraftGuard(dirty: boolean, close: () => void) {
   const { t } = useI18n()
+  const [confirming, setConfirming] = useState(false)
+  useEffect(() => {
+    if (!dirty) return
+    function warn(event: BeforeUnloadEvent) { event.preventDefault() }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+  function dismiss() {
+    if (dirty) setConfirming(true)
+    else close()
+  }
+  const keep = () => setConfirming(false)
+  const confirmation = confirming && <Modal title={t('common.draft.title')} close={keep}>
+    <p>{t('common.draft.warning')}</p>
+    <div className="inline">
+      <button type="button" onClick={keep}>{t('common.draft.keep')}</button>
+      <button type="button" className="secondary danger" onClick={close}>{t('common.draft.discard')}</button>
+    </div>
+  </Modal>
+  return { dismiss, confirmation }
+}
+
+export function Filters({ defaultPeriod }: { defaultPeriod?: DatePeriod }) {
+  const { t, rich } = useI18n()
   const [params, setParams] = useSearchParams()
   const effective = withDefaultPeriod(params, defaultPeriod)
   const categories = useCatalog('categories'), tags = useCatalog('tags')
+  const advanced = (['merchant', 'minimum', 'maximum'] as const).filter(key => params.get(key))
   function change(key: string, value: string) {
     setParams(previous => {
       const next = withDefaultPeriod(previous, defaultPeriod)
@@ -335,13 +375,25 @@ export function Filters({ defaultPeriod }: { defaultPeriod?: DatePeriod }) {
     <label>{t('common.filters.type')}<select value={params.get('flow') || ''} onChange={e => change('flow', e.target.value)}>
       <option value="">{t('common.filters.allTypes')}</option><option value="income">{t('common.filters.income')}</option><option value="expense">{t('common.filters.expenses')}</option>
     </select></label>
-    <details><summary>{t('common.filters.more')}</summary><div className="inline">
+    <details><summary>{advanced.length ? t('common.filters.moreCount', { count: advanced.length }) : t('common.filters.more')}</summary><div className="inline">
       <label>{t('common.filters.merchant')}<input value={params.get('merchant') || ''} onChange={e => change('merchant', e.target.value)} /></label>
       <label>{t('common.filters.minimum')}<input inputMode="decimal" value={params.get('minimum') || ''} onChange={e => change('minimum', e.target.value.replace(',', '.'))} /></label>
       <label>{t('common.filters.maximum')}<input inputMode="decimal" value={params.get('maximum') || ''} onChange={e => change('maximum', e.target.value.replace(',', '.'))} /></label>
     </div></details>
-    {params.has('merchant_exact') && <span className="filter-chip">{t('common.filters.merchantChip', { merchant: params.get('merchant_exact') || t('common.filters.noMerchant') })}<button type="button" className="quiet" aria-label={t('common.filters.removeMerchant')} onClick={() => change('merchant_exact', '')}><Icon name="close" size={14} /></button></span>}
-    <button className="quiet" onClick={() => setParams({})}>{t('common.filters.clear')}</button>
+    <button type="button" className="quiet" onClick={() => setParams({})}>{t('common.filters.clear')}</button>
+    {(advanced.length > 0 || params.has('merchant_exact')) && <div className="inline applied-filters">
+      {params.has('merchant_exact') && <span className="filter-chip">{t('common.filters.merchantChip', { merchant: params.get('merchant_exact') || t('common.filters.noMerchant') })}<button type="button" className="quiet" aria-label={t('common.filters.removeMerchant')} onClick={() => change('merchant_exact', '')}><Icon name="close" size={14} /></button></span>}
+      {advanced.map(key => {
+        const value = params.get(key)!
+        return <span className="filter-chip" key={key}>
+          {key === 'merchant' ? t('common.filters.merchantContains', { merchant: value })
+            : rich(`common.filters.${key}Chip`, { amount: () => <PrivateValue>{/^-?\d+(\.\d{1,2})?$/.test(value) ? money(value) : value}</PrivateValue> })}
+          <button type="button" className="quiet" aria-label={t(`common.filters.remove.${key}`)} onClick={() => change(key, '')}>
+            <Icon name="close" size={14} />
+          </button>
+        </span>
+      })}
+    </div>}
     {(categories.error || tags.error) && <Notice error>{errorMessage(categories.error || tags.error)}</Notice>}
   </section>
 }

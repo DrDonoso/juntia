@@ -8,10 +8,10 @@ import type {
   ActionHistoryPage, ActionLabelOut, ActionOut, ActionPage, UserAuthOut,
 } from './api/schema.gen'
 import { useReaderAuth } from './auth'
-import { Modal, Notice, hasControlCharacters, useAction } from './shared'
+import { Modal, Notice, byteSize, hasControlCharacters, useAction, useDraftGuard } from './shared'
 import {
   ActionFeatureGate, ActionLabelBadge, ActionPagination, ActionTime, Actor, PDF_BYTES, PDF_COUNT, PDFControls, StatusBadge,
-  StatusControl, StatusOptions, actionDraft, actionRequestParams, attachmentCountLabel, byteSize, canModerate, commentCountLabel, createUploadId,
+  StatusControl, StatusOptions, actionDraft, actionRequestParams, attachmentCountLabel, canModerate, commentCountLabel,
   isActionStatus, rebaseActionDraft, useActionLabels,
 } from './community-action-shared'
 import { ActionsBoard } from './community-actions-board'
@@ -21,14 +21,16 @@ import { formatNumber, lowerCase, useI18n, type Translate } from './i18n'
 import { Icon } from './icons'
 import { MarkdownText } from './markdown'
 import { MarkdownField } from './markdown-field'
+import { activeUpload, uploads, useUploads } from './uploads'
 
 type LabelError = 'actions.editor.labelInvalid' | 'actions.editor.labelLimit'
 
-function LabelsEditor({ labels, initialLabels, change, disabled }: {
+function LabelsEditor({ labels, initialLabels, change, disabled, text, setText }: {
   labels: string[]; initialLabels?: ActionLabelOut[]; change: (value: string[]) => void; disabled: boolean
+  text: string; setText: (value: string) => void
 }) {
   const { t } = useI18n()
-  const [text, setText] = useState(''), [error, setError] = useState<LabelError | null>(null)
+  const [error, setError] = useState<LabelError | null>(null)
   const [knownLabels, setKnownLabels] = useState(initialLabels || [])
   const suggestions = useActionLabels(text)
   useEffect(() => {
@@ -75,8 +77,13 @@ export function ActionEditor({ value, close, saved }: { value: ActionOut | null;
   const { t } = useI18n()
   const [base, setBase] = useState(value)
   const [draft, setDraft] = useState(() => actionDraft(value))
+  const [labelInput, setLabelInput] = useState('')
   const [current, setCurrent] = useState<ActionOut | null>(null)
   const [uploading, setUploading] = useState(false)
+  const initial = actionDraft(base)
+  const dirty = draft.title !== initial.title || draft.description !== initial.description || draft.status !== initial.status
+    || JSON.stringify(draft.labels) !== JSON.stringify(initial.labels) || !!labelInput.trim()
+  const guard = useDraftGuard(uploading || dirty, close)
   const operation = useAction(['actions']), refresh = useAction(false)
   const stale = operation.failure instanceof ApiError && operation.failure.code === 'action_stale'
   const busy = operation.busy || refresh.busy
@@ -93,7 +100,7 @@ export function ActionEditor({ value, close, saved }: { value: ActionOut | null;
       saved(result)
     })
   }
-  return <Modal title={base ? t('actions.editor.editTitle') : t('actions.editor.newTitle')} close={close} disabled={busy} className="action-editor">
+  return <Modal title={base ? t('actions.editor.editTitle') : t('actions.editor.newTitle')} close={guard.dismiss} disabled={busy} className="action-editor">
     <form onSubmit={submit}>
       <label>{t('actions.editor.title')}<input required maxLength={200} value={draft.title} disabled={busy} onChange={event => setDraft({ ...draft, title: event.target.value })} /></label>
       <MarkdownField label={t('actions.editor.description')} scope="actions" rows={5} maxLength={20000} value={draft.description} disabled={busy}
@@ -101,7 +108,8 @@ export function ActionEditor({ value, close, saved }: { value: ActionOut | null;
       {base && <label>{t('actions.editor.status')}<select value={draft.status} disabled={busy} onChange={event => {
         if (isActionStatus(event.target.value)) setDraft({ ...draft, status: event.target.value })
       }}><StatusOptions /></select></label>}
-      <LabelsEditor labels={draft.labels} initialLabels={base?.labels} change={labels => setDraft({ ...draft, labels })} disabled={busy} />
+      <LabelsEditor labels={draft.labels} initialLabels={base?.labels} text={labelInput} setText={setLabelInput}
+        change={labels => setDraft({ ...draft, labels })} disabled={busy} />
       {!base && <p className="muted">{t('actions.editor.attachLater')}</p>}
       {operation.notice}{refresh.notice}
       {stale && base && <section className="action-conflict" aria-label={t('actions.editor.conflict')}>
@@ -120,8 +128,9 @@ export function ActionEditor({ value, close, saved }: { value: ActionOut | null;
         }}>{t('actions.editor.rebase')}</button>
       </section>}
       <div className="inline"><button disabled={busy || stale || uploading}>{operation.busy ? t('common.saving') : t('actions.editor.save')}</button>
-        <button type="button" className="secondary" disabled={busy} onClick={close}>{t('common.cancel')}</button></div>
+        <button type="button" className="secondary" disabled={busy} onClick={guard.dismiss}>{t('common.cancel')}</button></div>
     </form>
+    {guard.confirmation}
   </Modal>
 }
 
@@ -282,7 +291,8 @@ function CommentEditor({ itemId, value, close }: { itemId: number; value: Action
   const stale = operation.failure instanceof ApiError && operation.failure.code === 'action_stale'
   const endpoint = `/actions/items/${itemId}/comments/${value.id}`
   const busy = operation.busy || refresh.busy
-  return <Modal title={t('actions.comments.editor.title')} close={close} disabled={busy}>
+  const guard = useDraftGuard(uploading || body !== (value.body ?? ''), close)
+  return <Modal title={t('actions.comments.editor.title')} close={guard.dismiss} disabled={busy}>
     <form onSubmit={event => { event.preventDefault(); if (uploading) return; void operation.run(async () => {
       await api(endpoint, 'PATCH', { body, version }); close()
     }) }}>
@@ -301,8 +311,9 @@ function CommentEditor({ itemId, value, close }: { itemId: number; value: Action
         }}>{t('actions.comments.editor.keepMine')}</button>}
       </section>}
       <div className="inline"><button disabled={busy || stale || uploading || !!current?.withdrawn_at || !body.trim()}>{t('actions.comments.editor.save')}</button>
-        <button type="button" className="secondary" disabled={busy} onClick={close}>{t('common.cancel')}</button></div>
+        <button type="button" className="secondary" disabled={busy} onClick={guard.dismiss}>{t('common.cancel')}</button></div>
     </form>
+    {guard.confirmation}
   </Modal>
 }
 
@@ -360,7 +371,8 @@ function AttachmentNameEditor({ itemId, value, close }: { itemId: number; value:
   const stale = operation.failure instanceof ApiError && operation.failure.code === 'action_stale'
   const endpoint = `/actions/items/${itemId}/attachments/${value.id}`
   const busy = operation.busy || refresh.busy
-  return <Modal title={t('actions.attachments.rename')} close={close} disabled={busy}>
+  const guard = useDraftGuard(filename !== value.filename, close)
+  return <Modal title={t('actions.attachments.rename')} close={guard.dismiss} disabled={busy}>
     <form onSubmit={event => {
       event.preventDefault()
       const name = filename.trim(), stem = /\.pdf$/i.test(name) ? name.slice(0, -4).trim() : name
@@ -386,35 +398,25 @@ function AttachmentNameEditor({ itemId, value, close }: { itemId: number; value:
           }}>{t('actions.attachments.renameDialog.keepMine')}</button>}
       </section>}
       <div className="inline"><button disabled={busy || stale || !!current?.withdrawn_at}>{t('actions.attachments.renameDialog.save')}</button>
-        <button type="button" className="secondary" disabled={busy} onClick={close}>{t('common.cancel')}</button></div>
+        <button type="button" className="secondary" disabled={busy} onClick={guard.dismiss}>{t('common.cancel')}</button></div>
     </form>
+    {guard.confirmation}
   </Modal>
 }
 
-type PDFUpload = { id: string; file: File }
-type FailedPDF = PDFUpload & { cause: unknown; retryable: boolean }
 // Stored as data, not text, so the message follows a later language switch.
 type SelectionError =
   | { kind: 'slots'; available: number }
   | { kind: 'invalid' | 'tooLarge'; name: string }
-  | { kind: 'interrupted' }
 
 export function ActionAttachments({ item, reader }: { item: ActionOut; reader?: UserAuthOut }) {
   const { t, rich } = useI18n()
   const [page, setPage] = useState(1)
-  const [failures, setFailures] = useState<FailedPDF[]>([]), [selectionError, setSelectionError] = useState<SelectionError | null>(null)
-  const [uploadingName, setUploadingName] = useState('')
+  const [selectionError, setSelectionError] = useState<SelectionError | null>(null)
+  const uploading = useUploads().some(entry => entry.job.kind === 'attachment' && entry.job.actionId === item.id && activeUpload(entry))
   const [editing, setEditing] = useState<ActionAttachmentOut | null>(null)
   const [withdrawing, setWithdrawing] = useState<ActionAttachmentOut | null>(null)
-  const operation = useAction(false), alive = useRef(true), uploading = useRef(false)
   const fileInput = useRef<HTMLInputElement>(null)
-  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
-  useEffect(() => {
-    if (!operation.busy) return
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault() }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [operation.busy])
   const query = useQuery({
     queryKey: ['actions', 'attachments', item.id, page],
     queryFn: () => api<ActionAttachmentPage>(`/actions/items/${item.id}/attachments?page=${page}`),
@@ -422,7 +424,7 @@ export function ActionAttachments({ item, reader }: { item: ActionOut; reader?: 
   const activeCount = query.data?.total ?? item.attachment_count
   function selectFiles(files: FileList | null) {
     const selected = Array.from(files || [])
-    if (!selected.length || uploading.current) return
+    if (!selected.length || uploading) return
     setSelectionError(null)
     if (selected.length > PDF_COUNT - activeCount) {
       setSelectionError({ kind: 'slots', available: Math.max(0, PDF_COUNT - activeCount) })
@@ -433,66 +435,25 @@ export function ActionAttachments({ item, reader }: { item: ActionOut; reader?: 
       if (kind) { setSelectionError({ kind, name: file.name }); return }
     }
     setPage(1)
-    uploadFiles(selected.map(file => ({ id: createUploadId(), file })))
-  }
-  function uploadFiles(entries: PDFUpload[]) {
-    if (uploading.current) return
-    uploading.current = true
-    setSelectionError(null)
-    void operation.run(async () => {
-      for (const [index, entry] of entries.entries()) {
-        if (!alive.current) break
-        setUploadingName(entry.file.name)
-        setFailures(previous => previous.filter(value => value.id !== entry.id))
-        const data = new FormData(); data.append('file', entry.file); data.append('upload_id', entry.id)
-        let stop = false
-        try {
-          await api<ActionAttachmentOut>(`/actions/items/${item.id}/attachments`, 'POST', data)
-        } catch (error) {
-          if (alive.current) setFailures(previous => [...previous, {
-            ...entry, cause: error, retryable: !(error instanceof ApiError) || error.status >= 500,
-          }])
-          stop = error instanceof ApiError && (error.status === 401 || [
-            'session_changed', 'actions_disabled', 'action_attachment_limit',
-            // Storage is exhausted: the next files would be sent in full only to be refused too.
-            'action_storage_user_quota', 'action_storage_community_quota', 'storage_low_space',
-          ].includes(error.code))
-          if (stop && alive.current && index < entries.length - 1) setSelectionError({ kind: 'interrupted' })
-        } finally {
-          await cache.invalidateQueries({ queryKey: ['actions'] })
-        }
-        if (stop) break
-      }
-    }).finally(() => {
-      uploading.current = false
-      if (alive.current) setUploadingName('')
-    })
+    uploads.attach(selected, item.id, item.title)
   }
   function selectionMessage(error: SelectionError): string {
     switch (error.kind) {
       case 'slots': return t('actions.attachments.slots', { count: error.available })
       case 'invalid': return t('actions.attachments.invalidFile', { name: error.name })
       case 'tooLarge': return t('actions.attachments.tooLarge', { name: error.name, size: byteSize(PDF_BYTES) })
-      case 'interrupted': return t('actions.attachments.interrupted')
     }
   }
   return <section className="card" aria-labelledby="action-pdfs-heading"><h2 id="action-pdfs-heading">{t('actions.attachments.title')}</h2>
     <p className="muted">{t('actions.attachments.summary', { count: activeCount, max: formatNumber(PDF_COUNT), size: byteSize(PDF_BYTES) })}</p>
     <div className="file-picker">
-      <input ref={fileInput} aria-label={t('actions.attachments.upload')} type="file" hidden multiple accept=".pdf,application/pdf" disabled={operation.busy || activeCount >= PDF_COUNT} onChange={event => {
+      <input ref={fileInput} aria-label={t('actions.attachments.upload')} type="file" hidden multiple accept=".pdf,application/pdf" disabled={uploading || activeCount >= PDF_COUNT} onChange={event => {
         selectFiles(event.target.files); event.target.value = ''
       }} />
-      <button type="button" className="secondary" disabled={operation.busy || activeCount >= PDF_COUNT} onClick={() => fileInput.current?.click()}><Icon name="upload" size={16} />{t('actions.attachments.upload')}</button>
+      <button type="button" className="secondary" disabled={uploading || activeCount >= PDF_COUNT} onClick={() => fileInput.current?.click()}><Icon name="upload" size={16} />{t('actions.attachments.upload')}</button>
       <span>{t('actions.attachments.multiple')}</span>
     </div>
     {selectionError && <Notice error>{selectionMessage(selectionError)}</Notice>}
-    {operation.busy && uploadingName && <Notice>{t('actions.attachments.uploading', { name: uploadingName })}</Notice>}
-    {failures.map(entry => <div key={entry.id} className="action-upload-error">
-      <Notice error>{t('actions.attachments.failed', { name: entry.file.name, error: errorMessage(entry.cause) })}</Notice>
-      {entry.retryable && <button type="button" className="secondary" disabled={operation.busy} aria-label={t('actions.attachments.retryLabel', { name: entry.file.name })}
-        onClick={() => uploadFiles([entry])}>{t('actions.attachments.retry')}</button>}
-    </div>)}
-    {operation.notice}
     {query.isPending && <Notice>{t('actions.attachments.loading')}</Notice>}
     {query.error && <Notice error>{errorMessage(query.error)}</Notice>}
     {query.data && <>

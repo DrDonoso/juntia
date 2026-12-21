@@ -4,7 +4,7 @@ import { ApiError, api, cache, downloadFile, errorMessage } from './api/client'
 import type { ActionActorOut, ActionLabelOut, ActionLabelPage, ActionOut, ActionSummaryOut, UserAuthOut } from './api/schema.gen'
 import { TagBadge, normalizeTagName, tagColor } from './contact-tags'
 import { PreviewLink } from './file-preview'
-import { formatNumber, t, useI18n } from './i18n'
+import { t, useI18n } from './i18n'
 import { Icon } from './icons'
 import { Notice, authorName, connectionTime, useAction, useFeatures } from './shared'
 
@@ -29,15 +29,6 @@ export function ActionFeatureGate({ children }: { children: ReactNode }) {
     <p>{t('actions.gate.description')}</p>
   </section>
   return children
-}
-
-export function createUploadId(): string {
-  // Unlike randomUUID, getRandomValues also works on the app's HTTP development origins.
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6] & 0x0f) | 0x40
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-  const hex = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('')
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
 }
 
 export function isActionStatus(value: string): value is ActionStatus {
@@ -139,19 +130,6 @@ export function PDFControls({ itemId, id, filename, purgedAt, children }: {
     </div>
     {operation.notice}
   </div>
-}
-
-const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'] as const
-
-/** Sizes in binary units (1 KiB = 1024 B), like the server's MiB settings, in the active language. */
-export function byteSize(size: number): string {
-  let value = size, unit = 0
-  // Compare the rounded value, so 1,048,575 bytes read "1 MiB" rather than "1,024 KiB".
-  while (unit < BYTE_UNITS.length - 1 && Math.round(Math.abs(value) * 100) / 100 >= 1024) {
-    value /= 1024
-    unit++
-  }
-  return `${formatNumber(value, { maximumFractionDigits: unit === 0 ? 0 : 2 })} ${BYTE_UNITS[unit]}`
 }
 
 export type ActionDraft = { title: string; description: string; labels: string[]; status: ActionStatus }

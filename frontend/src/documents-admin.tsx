@@ -6,12 +6,12 @@ import type {
   DocumentDeletionOut, DocumentDeletionPage, DocumentInfoOut, DocumentSettings, DocumentStorageOut,
   StoredDocumentVersionOut, StoredDocumentVersionPage,
 } from './api/schema.gen'
-import { ActionTime, byteSize } from './community-action-shared'
+import { ActionTime } from './community-action-shared'
 import { DocumentHistory, DocumentInfoDialog, FileDetails, VersionList, kindIcon, locationText } from './documents'
 import { PreviewLink, previewKind, type PreviewFile } from './file-preview'
 import { formatNumber, useI18n, type Translate } from './i18n'
 import { Icon } from './icons'
-import { Modal, Notice, Pagination, authorName, useAction } from './shared'
+import { Modal, Notice, Pagination, authorName, byteSize, useAction } from './shared'
 import { SizeField, parseSize } from './size-field'
 
 const MIB = 1024 * 1024

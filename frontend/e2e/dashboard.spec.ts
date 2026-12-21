@@ -107,7 +107,7 @@ test('uncategorized and exact provider drilldowns remain visible and removable',
   expectContext(new URL(page.url()))
   expect(new URL(page.url()).searchParams.get('category')).toBe('5')
   expect(new URL(page.url()).searchParams.get('merchant_exact')).toBe('Servi & Co')
-  await expect(page.locator('.filter-chip')).toContainText('Merchant: Servi & Co')
+  await expect(page.locator('.filter-chip').filter({ hasText: 'Merchant: Servi & Co' })).toBeVisible()
   await page.getByRole('button', { name: 'Remove merchant filter' }).click()
   expect(new URL(page.url()).searchParams.has('merchant_exact')).toBe(false)
   expect(new URL(page.url()).searchParams.get('merchant')).toBe('Servi')
@@ -134,4 +134,40 @@ test('open date bounds survive drilldowns and category shares respect privacy on
   expect(new URL(page.url()).searchParams.get('start')).toBe('')
   await expect.poll(() => requests.transactions.at(-1)?.searchParams.has('start')).toBe(false)
   expect(new URL(page.url()).searchParams.get('end')).toBe('2027-12-31')
+})
+
+test('a folded amount filter remains visible and removable on a phone, in either theme', async ({ page }) => {
+  await mockDashboard(page)
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto('/?start=2026-05-01&end=2026-08-31')
+  const more = page.locator('.filters summary')
+  const amount = page.getByLabel('Minimum amount', { exact: true })
+  await more.click()
+  await amount.fill('500')
+  await more.click()
+  await expect(amount).toBeHidden()
+  await expect(more).toHaveText('More filters (1)')
+  const chip = page.locator('.applied-filters')
+  await expect(chip).toContainText('Minimum: €500.00')
+  await expect(chip.getByRole('button')).toHaveCSS('min-height', '44px')
+  for (const theme of ['light', 'dark']) {
+    if (theme === 'dark') await page.getByRole('button', { name: 'Dark mode', exact: true }).click()
+    const contrast = await page.getByLabel('From', { exact: true }).evaluate(field => {
+      const style = getComputedStyle(field)
+      function luminance(color: string) {
+        const [r, g, b] = color.match(/\d+/g)!.map(channel => {
+          const c = Number(channel) / 255
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+        })
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      }
+      const a = luminance(style.borderColor), b = luminance(style.backgroundColor)
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+    })
+    expect(contrast).toBeGreaterThanOrEqual(3)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+  await chip.getByRole('button', { name: 'Remove minimum amount' }).click()
+  await expect(chip).toHaveCount(0)
+  await expect(page).toHaveURL(/\/\?start=2026-05-01&end=2026-08-31$/)
 })

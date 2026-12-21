@@ -11,6 +11,7 @@ import { I18nRoot, LanguageSelect, useI18n } from './i18n'
 import { NotificationBell } from './notifications/notifications'
 import { PushProvider } from './notifications/push'
 import { GlobalSearch } from './search'
+import { UploadQueue } from './upload-queue'
 import type { WhatsNewProps } from './whats-new/whats-new'
 import './styles/app.css'
 
@@ -276,7 +277,11 @@ export function Shell() {
       </div>}
     </aside>
     <div className={`workspace${desktopCollapsed ? ' desktop-collapsed' : ''}`} data-private-values={privateValues || undefined}>
-      <main id="content" tabIndex={-1}>{action.notice}{general.error && <Notice error>{errorMessage(general.error)}</Notice>}{features.error && <Notice error>{errorMessage(features.error)}</Notice>}<Boundary><Suspense fallback={<Notice>{t('shell.loadingPage')}</Notice>}><Outlet /></Suspense></Boundary></main>
+      <main id="content" tabIndex={-1}>
+        {signedIn && <UploadQueue key={reader.data?.user_id} features={features.data} />}
+        {action.notice}{general.error && <Notice error>{errorMessage(general.error)}</Notice>}{features.error && <Notice error>{errorMessage(features.error)}</Notice>}
+        <Boundary><Suspense fallback={<Notice>{t('shell.loadingPage')}</Notice>}><Outlet /></Suspense></Boundary>
+      </main>
       <footer className="app-footer">{isAdmin ? t('shell.footer.admin') : isEventView ? t('shell.footer.events') : isDocumentView ? t('shell.footer.documents') : isContactsView ? t('shell.footer.contacts') : isActionView ? t('shell.footer.actions') : t('shell.footer.finances')}</footer>
     </div>
     {signedIn && <Suspense fallback={null}>

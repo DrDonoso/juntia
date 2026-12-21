@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
@@ -8,9 +8,12 @@ import { cache, signedOut } from './api/client'
 import type { ActionAttachmentOut, ActionChange, ActionCommentOut, ActionEventOut, ActionOut, UserAuthOut } from './api/schema.gen'
 import { ActionAttachments, ActionComments, ActionDetailPage, ActionEditor, ActionsPage } from './community-actions'
 import { ActionsBoard } from './community-actions-board'
-import { PDF_BYTES, actionDraft, actionRequestParams, actionStatuses, attachmentCountLabel, byteSize, canModerate, commentCountLabel, createUploadId, rebaseActionDraft, type ActionStatus } from './community-action-shared'
+import { PDF_BYTES, actionDraft, actionRequestParams, actionStatuses, attachmentCountLabel, canModerate, commentCountLabel, rebaseActionDraft, type ActionStatus } from './community-action-shared'
 import { paletteColor, tagTextColor } from './contact-tags'
 import { setLanguage, translate } from './i18n'
+import { byteSize } from './shared'
+import { UploadQueue } from './upload-queue'
+import { createUploadId } from './uploads'
 
 const reader: UserAuthOut = { ...signedOut, authenticated: true, user_id: 7, name: 'Alice' }
 const actor = { kind: 'resident' as const, user_id: 7, name: 'Alice' }
@@ -64,7 +67,7 @@ function page<T>(items: T[], total = items.length, page = 1) {
 }
 
 function renderView(children: ReactNode, path = '/actions') {
-  return render(<QueryClientProvider client={cache}><MemoryRouter initialEntries={[path]}>{children}</MemoryRouter></QueryClientProvider>)
+  return render(<QueryClientProvider client={cache}><MemoryRouter initialEntries={[path]}><UploadQueue />{children}</MemoryRouter></QueryClientProvider>)
 }
 
 async function openHistory(changes: ActionChange[], administration = false) {
@@ -325,6 +328,25 @@ test('the editor description has a stable accessible label when its content is a
   fireEvent.change(description, { target: { value: 'Updated description' } })
   expect(description).toHaveAccessibleName('Description')
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+})
+
+test('the action editor keeps changes on a cancelled dismissal and discards only on confirmation', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => reply(page([]))))
+  const close = vi.fn(), saved = vi.fn()
+  renderView(<ActionEditor value={null} close={close} saved={saved} />)
+  const editor = screen.getByRole('dialog', { name: 'New action' })
+  const beforeUnload = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+  expect(beforeUnload()).toBe(true)
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Garden' } })
+  expect(beforeUnload()).toBe(false)
+  fireEvent(editor, new Event('cancel', { cancelable: true }))
+  expect(close).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }))
+  expect(screen.getByLabelText('Title')).toHaveValue('Garden')
+  fireEvent.click(within(editor).getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }))
+  expect(close).toHaveBeenCalledOnce()
+  expect(saved).not.toHaveBeenCalled()
 })
 
 test('the editor keeps a stale draft and requires explicit reconciliation before saving', async () => {
@@ -700,7 +722,7 @@ test('large history edits keep both complete 20,000-character versions when alig
   expect(Array.from(dialog.querySelectorAll('ins'), line => line.textContent).join('\n')).toBe(after)
 }, 10_000)
 
-test('PDFs upload immediately without a queue and retry only failed files with the same upload ID', async () => {
+test('PDFs upload immediately and retry only failed files with the same upload ID', async () => {
   const uploads: { filename: string; id: string }[] = []
   const attachments: ActionAttachmentOut[] = []
   vi.stubGlobal('fetch', vi.fn(async (input: string, options: RequestInit) => {
@@ -725,7 +747,7 @@ test('PDFs upload immediately without a queue and retry only failed files with t
   const files = [new File(['first'], 'first.pdf', { type: 'application/pdf' }), new File(['second'], 'second.pdf', { type: 'application/pdf' })]
   fireEvent.change(screen.getByLabelText('Upload PDF'), { target: { files } })
   expect(screen.getByRole('button', { name: 'Upload PDF' })).toBeDisabled()
-  expect(screen.getByText('Uploading first.pdf… Keep this page open.')).toHaveAttribute('role', 'status')
+  expect(screen.getByText('first.pdf').closest('[role="status"]')).toHaveTextContent('File 1 of 2 · Uploading')
   expect(screen.queryByRole('button', { name: 'Select PDFs' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Upload PDFs' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Clear queue' })).toBeNull()
@@ -742,6 +764,35 @@ test('PDFs upload immediately without a queue and retry only failed files with t
   expect(uploads[1].id).toBe(uploads[2].id)
   expect(screen.getByRole('button', { name: 'Download first.pdf' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Download second.pdf' })).toBeVisible()
+})
+
+test('a batch continues after leaving the action, but leaving the account stops it', async () => {
+  const finish: ((response: Response) => void)[] = []
+  const sent: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (_input: string, options: RequestInit) => {
+    if (options.method !== 'POST') return reply(page([]))
+    const file = (options.body as FormData).get('file')
+    if (!(file instanceof File)) throw new Error('Expected a PDF')
+    sent.push(file.name)
+    return new Promise<Response>(resolve => finish.push(resolve))
+  }))
+  const view = renderView(<Routes>
+    <Route path="/actions/1" element={<><ActionAttachments item={item} reader={reader} /><Link to="/">Overview</Link></>} />
+    <Route path="/" element={<h1>Overview</h1>} />
+  </Routes>, '/actions/1')
+  fireEvent.change(screen.getByLabelText('Upload PDF'), { target: { files: ['one', 'two', 'three'].map(name => new File(['pdf'], `${name}.pdf`)) } })
+  fireEvent.click(screen.getByRole('link', { name: 'Overview' }))
+  expect(screen.queryByRole('heading', { name: 'Attachments' })).toBeNull()
+  expect(screen.getByText(/Keep this tab open/)).toBeVisible()
+  finish[0](reply(attachment))
+  await waitFor(() => expect(sent).toEqual(['one.pdf', 'two.pdf']))
+  expect(screen.getByText('two.pdf').closest('[role="status"]')).toHaveTextContent('File 2 of 3 · Uploading')
+  view.unmount()
+  await act(async () => { finish[1](reply(attachment)) })
+  renderView(<h1>Another account</h1>)
+  expect(screen.queryByRole('region', { name: 'Uploads' })).toBeNull()
+  expect(sent).toEqual(['one.pdf', 'two.pdf'])
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true)
 })
 
 test('the file picker validates the complete selection before uploading and includes the exact size boundary', async () => {
