@@ -1,11 +1,12 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { errorMessage } from './api/client'
+import { ApiError, errorMessage } from './api/client'
+import { extensionOf } from './document-upload'
 import type { FeatureFlagsOut } from './api/schema.gen'
 import { formatNumber, useI18n, type Translate } from './i18n'
 import { Icon } from './icons'
 import { byteSize } from './shared'
-import { activeUpload, canRetry, uploads, useUploads, type UploadEntry } from './uploads'
+import { activeUpload, canRetry, pdfProblem, uploads, useUploads, type UploadEntry } from './uploads'
 
 function uploadProblem(entry: UploadEntry, t: Translate) {
   const { job, file, error } = entry
@@ -14,6 +15,34 @@ function uploadProblem(entry: UploadEntry, t: Translate) {
   if (job.problem === 'empty') return t('documents.uploads.problems.empty')
   if (job.problem === 'too_large') return t('documents.uploads.problems.tooLarge', { size: byteSize(job.limitBytes) })
   return errorMessage(error)
+}
+
+function ReplaceFile({ entry }: { entry: UploadEntry }) {
+  const { t } = useI18n()
+  const input = useRef<HTMLInputElement>(null)
+  const [problem, setProblem] = useState('')
+  const { job, error, destination } = entry
+  if (!(job.kind === 'document' && job.problem) && !(error instanceof ApiError && [
+    'document_type_unsupported', 'document_type_mismatch', 'document_macros_unsupported', 'document_version_extension',
+    'document_file_empty', 'document_too_large', 'document_name_invalid', 'action_pdf_required', 'upload_too_large',
+  ].includes(error.code))) return null
+  const accept = job.kind === 'attachment' ? '.pdf,application/pdf' : 'documentId' in job.target
+    ? `.${extensionOf(destination)}` : job.limits.extensions.map(ext => `.${ext}`).join(',')
+  return <>
+    <input type="file" hidden ref={input} accept={accept} aria-label={t('common.replaceFile')} onChange={event => {
+      const file = event.currentTarget.files?.[0]
+      event.currentTarget.value = ''
+      if (!file) return
+      if (job.kind === 'attachment') {
+        const invalid = pdfProblem(file)
+        if (invalid) { setProblem(t(invalid === 'invalid' ? 'errors.codes.action_pdf_required' : 'errors.codes.upload_too_large')); return }
+        uploads.attach([file], job.actionId, destination)
+      } else uploads.add([file], job.target, destination, job.limits)
+      uploads.dismiss(entry.id)
+    }} />
+    <button type="button" className="secondary" onClick={() => input.current?.click()}>{t('common.replaceFile')}</button>
+    {problem && <span role="alert" className="danger">{problem}</span>}
+  </>
 }
 
 function UploadRow({ entry }: { entry: UploadEntry }) {
@@ -63,6 +92,7 @@ function UploadRow({ entry }: { entry: UploadEntry }) {
         aria-label={t('documents.uploads.viewLabel', { name: result.name })}>{t('documents.uploads.view')}</Link>}
       {canRetry(entry) && <button type="button" className="secondary" onClick={() => uploads.retry(entry)}
         aria-label={t('actions.attachments.retryLabel', { name: file.name })}><Icon name="refresh" size={16} />{t('documents.uploads.retry')}</button>}
+      {state === 'failed' && <ReplaceFile entry={entry} />}
       {active && job.kind === 'document' && <button type="button" className="secondary" onClick={() => uploads.cancel(entry)}>{t('documents.uploads.cancel')}</button>}
       {failed && <button type="button" className="quiet icon-button" onClick={() => uploads.dismiss(id)}
         aria-label={t('documents.uploads.dismissLabel', { name: file.name })}><Icon name="close" /></button>}

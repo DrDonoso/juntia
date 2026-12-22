@@ -210,7 +210,7 @@ def create_app(
                 "start_url": "/",
                 "scope": "/",
                 "display": "standalone",
-                "background_color": "#f4f6f9",
+                "background_color": "#eaf1f8",
                 "theme_color": "#123a6b",
                 "icons": [
                     {

@@ -194,7 +194,7 @@ Every operation of `src/api/openapi.json` belongs to exactly one module (`{x}` i
   `POST /api/auth/logout`, `GET|POST /api/auth/setup` (never available: `{"available": false}`, and
   a valid account is refused with 409 `setup_unavailable`), `GET /api/features`,
   `GET /api/settings/general`, `GET /api/version`, `GET /api/account`, `GET /health`.
-- **finance**: `GET /api/transactions`, `GET /api/summary`, `GET /api/catalog/{kind}`,
+- **finance**: `GET /api/transactions`, `GET /api/transactions/{transaction_id}`, `GET /api/summary`, `GET /api/catalog/{kind}`,
   `PATCH /api/admin/account`, `POST /api/admin/catalog/{kind}`,
   `PATCH|DELETE /api/admin/catalog/{kind}/{item_id}`, `GET|POST /api/admin/rules`,
   `PUT|DELETE /api/admin/rules/{rule_id}`, `POST /api/admin/rules/preview`,

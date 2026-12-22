@@ -4,7 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
 import { api, cache, clearPrivateData, errorMessage, signedOut } from './api/client'
 import { ForgotPassword, Login, LoginNoticeProvider, PasswordLink, ReaderGate, useReaderAuth, useSessionLifecycle } from './auth'
-import { Notice, profileInitials, useAction, useFeatureLifecycle, useFeatures, useGeneralSettings } from './shared'
+import { Notice, profileInitials, useAction, useFeatureLifecycle, useFeatures, useGeneralSettings, useMediaQuery } from './shared'
 import { Icon } from './icons'
 import { PrivacyContext, storedPrivacy } from './privacy'
 import { I18nRoot, LanguageSelect, useI18n } from './i18n'
@@ -60,7 +60,11 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
     return this.state.failed ? <BoundaryFallback /> : this.props.children
   }
 }
-function NavigationGroup({ title, children }: { title: string; children: ReactNode }) {
+function NavigationGroup({ title, children, folded }: { title: string; children: ReactNode; folded?: boolean }) {
+  if (folded !== undefined) return <details className="nav-group" aria-label={title} open={!folded}>
+    <summary className="nav-group-label">{title}</summary>
+    <div className="nav-group-links">{children}</div>
+  </details>
   return <div className="nav-group" role="group" aria-label={title}>
     <span className="nav-group-label" aria-hidden="true">{title}</span>
     <div className="nav-group-links">{children}</div>
@@ -84,7 +88,12 @@ export function Shell() {
   const eventsEnabled = features.data?.events === true && !features.error
   const documentsEnabled = features.data?.documents === true && !features.error
   const location = useLocation()
+  // A sign-in can finish before the destination mounts. Do not offer controls that the redirect will immediately close.
+  const showAccountControls = signedIn && location.pathname !== '/login'
   const isAdmin = location.pathname === '/admin' || location.pathname.startsWith('/admin/')
+  const short = useMediaQuery('(max-height: 600px)')
+  const section = /\/admin\/(general|features|dwellings|users|labels|storage)$/.test(location.pathname) ? 'settings'
+    : /\/admin\/(cleanup|deleted-documents|document-reading|deleted-contacts)$/.test(location.pathname) ? 'housekeeping' : 'finances'
   // The pages that show amounts, where Hide amounts applies (search results include transactions).
   const isFinanceView = location.pathname === '/' || location.pathname === '/transactions' || location.pathname === '/search'
   const isContactsView = location.pathname === '/contacts'
@@ -115,7 +124,7 @@ export function Shell() {
     document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', communityName)
   }, [communityName])
   useEffect(() => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0c1420' : '#f4f6f9')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0c1420' : '#eaf1f8')
   }, [theme])
   useEffect(() => {
     setOpenMenu(null)
@@ -135,7 +144,7 @@ export function Shell() {
   useEffect(() => {
     if (!openMenu) return
     const menus = {
-      navigation: [sidebar.current, navigationButton.current, 'nav a, .sidebar-return'],
+      navigation: [sidebar.current, navigationButton.current, 'nav summary, nav a, .area-switch a'],
       user: [userMenu.current, userButton.current, 'a, button'],
       search: [searchPanel.current, searchButton.current, 'input'],
       notifications: [notificationsPanel.current, notificationsButton.current, 'a, button'],
@@ -195,21 +204,31 @@ export function Shell() {
     catch { console.warn('Privacy preference could not be stored.') }
   }
   const initials = profileInitials(reader.data?.name || t('shell.defaultUserName'))
+  const themeLabel = theme === 'dark' ? t('shell.lightMode') : t('shell.darkMode')
+  const menuTheme = compactNavigation && showAccountControls
+  const themeButton = <button className={menuTheme ? 'quiet' : 'quiet icon-button'} title={themeLabel} aria-label={themeLabel}
+    aria-pressed={theme === 'dark'} onClick={() => {
+      toggleTheme()
+      if (menuTheme) { setOpenMenu(null); userButton.current?.focus() }
+    }}><Icon name={theme === 'dark' ? 'sun' : 'moon'} />{menuTheme && themeLabel}</button>
+  const footer = isAdmin ? t('shell.footer.admin') : isEventView ? t('shell.footer.events') : isDocumentView ? t('shell.footer.documents')
+    : isContactsView ? t('shell.footer.contacts') : isActionView ? t('shell.footer.actions')
+    : isFinanceView && location.pathname !== '/search' ? t('shell.footer.finances') : communityName
   return <PushProvider userId={signedIn ? reader.data?.user_id ?? null : null}><PrivacyContext value={privateValues}><a className="skip-link" href="#content">{t('shell.skipToContent')}</a>
     <header className="topbar">
       <button ref={navigationButton} type="button" className="quiet icon-button navigation-toggle" title={t('shell.navigationMenu')} aria-label={t('shell.navigationMenu')} aria-controls="site-navigation" aria-expanded={sidebarExpanded} onClick={toggleNavigation}><Icon name={compactNavigation && sidebarExpanded ? 'close' : 'menu'} /></button>
       <span className="community-title" title={communityName}>{communityName}</span>
-      {signedIn && !compactNavigation && <GlobalSearch hideAmounts={hideValues} />}
+      {showAccountControls && !compactNavigation && <GlobalSearch hideAmounts={hideValues} />}
       <div className="topbar-actions">
-        {signedIn && compactNavigation && <GlobalSearch hideAmounts={hideValues} panel={{
+        {showAccountControls && compactNavigation && <GlobalSearch hideAmounts={hideValues} panel={{
           open: openMenu === 'search', setOpen: setSearchOpen, panel: searchPanel, trigger: searchButton,
         }} />}
         {isFinanceView && signedIn && <button className="quiet icon-button" title={hideValues ? t('shell.showAmounts') : t('shell.hideAmounts')} aria-label={hideValues ? t('shell.showAmounts') : t('shell.hideAmounts')} aria-pressed={hideValues} onClick={togglePrivacy}><Icon name={hideValues ? 'eye-off' : 'eye'} /></button>}
-        <button className="quiet icon-button" title={theme === 'dark' ? t('shell.lightMode') : t('shell.darkMode')} aria-label={theme === 'dark' ? t('shell.lightMode') : t('shell.darkMode')} aria-pressed={theme === 'dark'} onClick={toggleTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
-        {signedIn && <NotificationBell administrator={administrator} panel={{
+        {!menuTheme && themeButton}
+        {showAccountControls && <NotificationBell administrator={administrator} panel={{
           open: openMenu === 'notifications', setOpen: setNotificationsOpen, panel: notificationsPanel, trigger: notificationsButton,
         }} />}
-        {signedIn && <div className="user-controls">
+        {showAccountControls && <div className="user-controls">
           <button ref={userButton} type="button" className="quiet icon-button profile-button" title={t('shell.userMenu')} aria-label={t('shell.userMenuLabel', { initials })} aria-controls="user-menu" aria-expanded={openMenu === 'user'} onClick={() => setOpenMenu(previous => previous === 'user' ? null : 'user')}>
             <span className="profile-avatar" aria-hidden="true">{initials}</span>
           </button>
@@ -218,6 +237,7 @@ export function Shell() {
               ? <Link to="/" onClick={closeMenu}>{t('shell.links.communityPortal')}</Link>
               : <Link to="/admin" onClick={closeMenu}>{t('shell.administration')}</Link>)}
             <NavLink to="/profile" onClick={closeMenu}>{t('shell.myProfile')}</NavLink>
+            {menuTheme && themeButton}
             <button type="button" className="quiet" onClick={() => {
               setOpenMenu(null)
               setWhatsNewOpen(true)
@@ -232,25 +252,28 @@ export function Shell() {
     <aside ref={sidebar} id="site-navigation" className={`sidebar${sidebarExpanded ? '' : ' sidebar-closed'}`} inert={!sidebarExpanded} aria-hidden={!sidebarExpanded} onClick={event => {
       if (openMenu === 'navigation' && event.target instanceof Element && event.target.closest('a')) closeMenu()
     }}><NavLink to={isAdmin ? '/admin' : '/'} className="brand"><img src="/icon.svg" alt="" width="38" height="38" /><span>Juntia<strong>{t('shell.brandTagline')}</strong></span></NavLink>
-      <span className="nav-label">{isAdmin ? t('shell.adminLabel') : t('shell.portalLabel')}</span>
+      {administrator && <div className="area-switch" role="group" aria-label={t('shell.area')}>
+        {isAdmin ? <Link to="/" aria-label={t('shell.links.communityPortal')}>{t('shell.portal')}</Link> : <span>{t('shell.portal')}</span>}
+        {isAdmin ? <span>{t('shell.administration')}</span> : <Link to="/admin">{t('shell.administration')}</Link>}
+      </div>}
       {isAdmin ? <>
-        {administrator && <nav aria-label={t('shell.navigation.admin')}>
-          <NavigationGroup title={t('shell.groups.finances')}>
+        {administrator && <nav key={section} aria-label={t('shell.navigation.admin')}>
+          <NavigationGroup title={t('shell.groups.finances')} folded={short ? section !== 'finances' : undefined}>
             <NavLink to="/admin" end><Icon name="upload" />{t('shell.links.import')}</NavLink>
-            <NavLink to="/admin/transactions"><Icon name="receipt" />{t('shell.links.classifyTransactions')}</NavLink>
-            <NavLink to="/admin/rules"><Icon name="refresh" />{t('shell.links.rules')}</NavLink>
+            <NavLink to="/admin/transactions"><Icon name="transfers" />{t('shell.links.classifyTransactions')}</NavLink>
+            <NavLink to="/admin/rules"><Icon name="branch" />{t('shell.links.rules')}</NavLink>
             <NavLink to="/admin/catalog"><Icon name="tag" />{t('shell.links.catalog')}</NavLink>
             <NavLink to="/admin/statements"><Icon name="file-text" />{t('shell.links.statements')}</NavLink>
           </NavigationGroup>
-          <NavigationGroup title={t('shell.groups.settings')}>
+          <NavigationGroup title={t('shell.groups.settings')} folded={short ? section !== 'settings' : undefined}>
             <NavLink to="/admin/general"><Icon name="settings" />{t('shell.links.general')}</NavLink>
-            <NavLink to="/admin/features"><Icon name="settings" />{t('shell.links.features')}</NavLink>
-            <NavLink to="/admin/dwellings"><Icon name="home" />{t('shell.links.dwellings')}</NavLink>
+            <NavLink to="/admin/features"><Icon name="toggles" />{t('shell.links.features')}</NavLink>
+            <NavLink to="/admin/dwellings"><Icon name="building" />{t('shell.links.dwellings')}</NavLink>
             <NavLink to="/admin/users"><Icon name="user" />{t('shell.links.users')}</NavLink>
             <NavLink to="/admin/labels"><Icon name="tag" />{t('shell.links.communityLabels')}</NavLink>
-            <NavLink to="/admin/storage"><Icon name="dashboard" />{t('shell.links.storage')}</NavLink>
+            <NavLink to="/admin/storage"><Icon name="drive" />{t('shell.links.storage')}</NavLink>
           </NavigationGroup>
-          <NavigationGroup title={t('shell.groups.housekeeping')}>
+          <NavigationGroup title={t('shell.groups.housekeeping')} folded={short ? section !== 'housekeeping' : undefined}>
             <NavLink to="/admin/cleanup"><Icon name="trash" />{t('shell.links.cleanup')}</NavLink>
             <NavLink to="/admin/deleted-documents"><Icon name="folder" />{t('shell.links.deletedDocuments')}</NavLink>
             <NavLink to="/admin/document-reading"><Icon name="eye" />{t('shell.links.documentReading')}</NavLink>
@@ -260,21 +283,18 @@ export function Shell() {
       </> : signedIn && <nav aria-label={t('shell.navigation.main')}>
         <NavigationGroup title={t('shell.groups.finances')}>
           <NavLink to="/" end><Icon name="dashboard" />{t('shell.links.overview')}</NavLink>
-          <NavLink to="/transactions"><Icon name="receipt" />{t('shell.links.transactions')}</NavLink>
+          <NavLink to="/transactions"><Icon name="transfers" />{t('shell.links.transactions')}</NavLink>
         </NavigationGroup>
         {(actionsEnabled || eventsEnabled || documentsEnabled) && <NavigationGroup title={t('shell.groups.management')}>
-          {actionsEnabled && <NavLink to="/actions"><Icon name="check" />{t('shell.links.actions')}</NavLink>}
+          {actionsEnabled && <NavLink to="/actions"><Icon name="wrench" />{t('shell.links.actions')}</NavLink>}
           {eventsEnabled && <NavLink to="/events"><Icon name="calendar" />{t('shell.links.events')}</NavLink>}
           {documentsEnabled && <NavLink to="/documents"><Icon name="folder" />{t('shell.links.documents')}</NavLink>}
         </NavigationGroup>}
         <NavigationGroup title={t('shell.groups.community')}>
-          <NavLink to="/neighbors"><Icon name="user" />{t('shell.links.neighbors')}</NavLink>
-          <NavLink to="/contacts"><Icon name="mail" />{t('shell.links.contacts')}</NavLink>
+          <NavLink to="/neighbors"><Icon name="building" />{t('shell.links.neighbors')}</NavLink>
+          <NavLink to="/contacts"><Icon name="addressBook" />{t('shell.links.contacts')}</NavLink>
         </NavigationGroup>
       </nav>}
-      {isAdmin && <div className="sidebar-footer">
-        <NavLink to="/" className="sidebar-return"><Icon name="arrow-left" size={16} />{t('shell.links.communityPortal')}</NavLink>
-      </div>}
     </aside>
     <div className={`workspace${desktopCollapsed ? ' desktop-collapsed' : ''}`} data-private-values={privateValues || undefined}>
       <main id="content" tabIndex={-1}>
@@ -282,7 +302,7 @@ export function Shell() {
         {action.notice}{general.error && <Notice error>{errorMessage(general.error)}</Notice>}{features.error && <Notice error>{errorMessage(features.error)}</Notice>}
         <Boundary><Suspense fallback={<Notice>{t('shell.loadingPage')}</Notice>}><Outlet /></Suspense></Boundary>
       </main>
-      <footer className="app-footer">{isAdmin ? t('shell.footer.admin') : isEventView ? t('shell.footer.events') : isDocumentView ? t('shell.footer.documents') : isContactsView ? t('shell.footer.contacts') : isActionView ? t('shell.footer.actions') : t('shell.footer.finances')}</footer>
+      <footer className="app-footer">{footer}</footer>
     </div>
     {signedIn && <Suspense fallback={null}>
       <WhatsNew key={reader.data?.user_id} administrator={administrator}

@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
 import type { DwellingLayout, DwellingNeighborsOut } from './api/schema.gen'
 import { cellKey, DwellingZoneGrid, emptyDwellingLayout, layoutCellCount, moveDwelling, placedDwellings, rowName } from './dwelling-layout'
@@ -125,6 +125,19 @@ test.each([[false, false], [true, false], [false, true], [true, true]])('directo
     'cell:block:lower:0', 'cell:block:lower:1', 'cell:block:lower:2',
   ])
   expect(screen.getByRole('heading', { name: 'Block' })).toBeVisible()
+})
+
+test('floor list keeps the selected neighbor, call links and unplaced homes, and jumps to a dwelling', () => {
+  render(<NeighborsDirectory dwellings={dwellings} layout={{ ...layout(), show_row_names: true }} found={10} />)
+  expect(document.activeElement).toHaveAttribute('data-found')
+  fireEvent.click(screen.getByRole('button', { name: 'List' }))
+  const floor = within(screen.getByRole('region', { name: 'Block · Ground floor' }))
+  expect(floor.getByRole('link', { name: /Call Alex/ })).toHaveAttribute('href', 'tel:+442079460101')
+  expect(document.activeElement).toHaveAttribute('data-found')
+  fireEvent.change(screen.getByRole('combobox', { name: 'Go to dwelling' }), { target: { value: '5' } })
+  expect(screen.getByRole('region', { name: 'New dwelling' })).toHaveFocus()
+  fireEvent.click(screen.getByRole('button', { name: 'Floor plan' }))
+  expect(document.activeElement).toHaveAttribute('data-found')
 })
 
 test('an unconfigured directory retains the original flat order', () => {

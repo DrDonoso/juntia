@@ -26,7 +26,9 @@ export const finance = {
     balanceConflict: 'The latest date has different balances; check the statements before treating one as final.',
     monthly: {
       title: 'Monthly trend',
-      subtitle: 'Income and expenses',
+      left: 'Income (left)',
+      right: 'Expenses (right)',
+      breakdown: 'Monthly breakdown',
       caption: 'Monthly trend data',
       month: 'Month',
       income: 'Income',
@@ -109,7 +111,9 @@ export const finance = {
         one: '{count} transaction backed by other statements will be kept.',
         other: '{count} transactions backed by other statements will be kept.',
       },
-      question: 'Continue?',
+      title: 'Delete the import “{name}”?',
+      effect: 'The original PDF and the affected transactions will be removed for the entire community. This cannot be undone.',
+      deleted: 'Import deleted: {name}.',
     },
   },
 } as const

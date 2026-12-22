@@ -1,0 +1,14 @@
+{
+  "kind": "improved",
+  "audience": "everyone",
+  "icon": "folder",
+  "link": "/documents",
+  "en": {
+    "title": "Collect files from different folders in one download",
+    "body": "In Documents, keep selecting files as you search or change folders. View selection shows the files and their total size before you download them together."
+  },
+  "es": {
+    "title": "Descarga juntos archivos de distintas carpetas",
+    "body": "En Documentos puedes seguir seleccionando archivos al buscar o cambiar de carpeta. Pulsa Ver seleccionados para revisar los archivos y su tamaño total antes de descargarlos juntos."
+  }
+}

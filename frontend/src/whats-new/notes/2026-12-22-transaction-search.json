@@ -1,0 +1,13 @@
+{
+  "kind": "improved",
+  "audience": "everyone",
+  "icon": "search",
+  "en": {
+    "title": "Open the exact transaction you found",
+    "body": "Choose a transaction in search to see its details, even when two payments have the same description and date. Return to the results to edit your search without starting over."
+  },
+  "es": {
+    "title": "Abre el movimiento exacto que has encontrado",
+    "body": "Elige un movimiento en el buscador para ver su detalle, aunque haya dos pagos con el mismo concepto y fecha. Al volver a los resultados puedes corregir la búsqueda sin empezar de cero."
+  }
+}

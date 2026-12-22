@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { signInAsAdministrator } from './support'
+import { enableMobileDarkMode, signInAsAdministrator } from './support'
 
 const password = 'synthetic actions resident password'
 test.use({ actionTimeout: 15_000 })
@@ -306,6 +306,16 @@ test('shared actions, retained PDFs and comments, paged Kanban, drag and mobile 
     await first.screenshot({ path: testInfo.outputPath('actions-kanban-dark.png'), fullPage: true })
     await first.getByRole('button', { name: 'Light mode', exact: true }).click()
 
+    const desktop = first.viewportSize()!
+    await first.setViewportSize({ width: 320, height: 844 })
+    const column = first.getByRole('combobox', { name: 'Board column' })
+    await expect(column.getByRole('option', { name: /^Detected \(23\)/ })).toHaveCount(1)
+    await column.selectOption('done')
+    await expect(first.locator('.action-column')).toHaveCount(1)
+    await expect(done.getByRole('combobox', { name: `Status of ${title}` })).toBeVisible()
+    await expect(first.locator('.action-column-list')).toHaveCSS('max-height', 'none')
+    expect(await first.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await first.setViewportSize(desktop)
     await first.getByRole('button', { name: 'List', exact: true }).click()
     const firstListed = first.locator('.actions-table tbody .action-title-link').first()
     await expect(first.getByRole('columnheader', { name: 'Activity', exact: true })).toHaveAttribute('aria-sort', 'descending')
@@ -358,6 +368,8 @@ test('shared actions, retained PDFs and comments, paged Kanban, drag and mobile 
     expect(await first.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     expect((await new AxeBuilder({ page: first }).analyze()).violations).toEqual([])
     await first.screenshot({ path: testInfo.outputPath('actions-detail-mobile.png'), fullPage: true })
+    await first.getByRole('link', { name: 'Comments (2)' }).click()
+    await expect(first.getByRole('heading', { name: 'Comments', exact: true })).toBeInViewport()
     await historyButton.click()
     await expect(history).toBeVisible()
     await expectHistoryDiff(history)
@@ -367,7 +379,7 @@ test('shared actions, retained PDFs and comments, paged Kanban, drag and mobile 
     })).toBe(true)
     expect((await new AxeBuilder({ page: first }).analyze()).violations).toEqual([])
     await history.getByRole('button', { name: 'Close', exact: true }).click()
-    await first.getByRole('button', { name: 'Dark mode', exact: true }).click()
+    await enableMobileDarkMode(first)
     await historyButton.click()
     await expectHistoryDiff(history, true)
     expect((await new AxeBuilder({ page: first }).analyze()).violations).toEqual([])

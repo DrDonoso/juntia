@@ -65,6 +65,7 @@ beforeEach(() => {
     if (url.startsWith('/summary?')) return summaryResponse
     if (url === '/admin/statements') return [statement]
     if (url === `/admin/statements/${statement.id}/removal`) return { removed_transactions: 2, retained_transactions: 1, revision: 4 }
+    if (url === `/admin/statements/${statement.id}` && method === 'DELETE') return undefined
     throw new Error(`Unexpected API request: ${method} ${url}`)
   })
 })
@@ -189,15 +190,17 @@ test('the overview names missing categories and merchants itself and keeps their
   expect(screen.getByText('60.0%')).toBeInTheDocument()
 })
 
-test('statements count with plurals and confirm deletions in full sentences', async () => {
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+test('statements explain what is lost or retained and delete only the confirmed revision', async () => {
   renderPage(<Statements />, '/admin/statements')
   expect(await screen.findByText('3 transactions · 1 new · 2 already recorded')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Delete import' }))
-  await waitFor(() => expect(confirm).toHaveBeenCalledWith(
-    'Deleting this statement will remove 2 transactions. 1 transaction backed by other statements will be kept. Continue?',
-  ))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Delete the import “synthetic.pdf”?' }))
+  expect(dialog.getByText('Deleting this statement will remove 2 transactions. 1 transaction backed by other statements will be kept.')).toBeVisible()
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
   expect(vi.mocked(api).mock.calls.some(([, method]) => method === 'DELETE')).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Delete import' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete permanently' }))
+  await waitFor(() => expect(api).toHaveBeenCalledWith(`/admin/statements/${statement.id}`, 'DELETE', { revision: 4 }))
 })
 
 test('a Spanish browser reads the finance pages in Spanish whatever language the server uses', async () => {

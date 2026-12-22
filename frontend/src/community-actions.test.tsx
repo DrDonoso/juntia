@@ -175,7 +175,27 @@ test.each([false, true])('list status selectors omit the redundant label and sti
   fireEvent.change(select, { target: { value: 'quoting' } })
   await waitFor(() => expect(writes).toEqual([{ version: item.version, status: 'quoting' }]))
   await waitFor(() => expect(select).toHaveValue('quoting'))
-  expect(await screen.findByText('Status saved.')).toHaveAttribute('role', 'status')
+  expect(await screen.findByText('Moved to Requesting quotes.')).toHaveAttribute('role', 'status')
+})
+
+test('closing an action keeps confirmation and the way to the closed list even when its row disappears', async () => {
+  let closed = false
+  vi.stubGlobal('fetch', vi.fn(async (input: string, options: RequestInit) => {
+    if (input.startsWith('/api/actions/labels?')) return reply(page([]))
+    if (input.startsWith('/api/actions/items?')) return reply(page(closed ? [] : [item]))
+    if (input === '/api/actions/items/1' && options.method === 'PATCH') {
+      closed = true
+      return reply({ ...item, status: 'done' })
+    }
+    throw new Error(`Unexpected request: ${input}`)
+  }))
+  renderView(<ActionsPage />, '/actions?q=door&scope=open&page=2')
+  const select = await screen.findByRole('combobox', { name: `Status of ${item.title}` })
+  fireEvent.change(select, { target: { value: 'done' } })
+  await waitFor(() => expect(select).not.toBeInTheDocument())
+  const link = screen.getByRole('link', { name: 'View closed actions' })
+  expect(link).toHaveAttribute('href', '/actions?q=door&scope=closed')
+  expect(link.closest('[role="status"]')).toHaveTextContent('Moved to Done.')
 })
 
 test('list headers toggle ordering, retain filters and reset pagination without losing focus', async () => {
@@ -566,7 +586,7 @@ test('history opens on demand in a paginated modal without replacing the comment
   expect(screen.queryByText(/Quotes and scanned documents are accepted/)).toBeNull()
   expect(screen.queryByText(/They will upload automatically/)).toBeNull()
   expect(screen.getByText('0 of 20 active PDFs. Up to 20 MiB per file.')).toBeVisible()
-  expect(screen.getByText('You can select several documents.')).toBeVisible()
+  expect(screen.getByText(/Select or drop one or more PDFs/)).toBeVisible()
   expect(screen.getByText('ACTION #1')).toBeVisible()
   const description = screen.getByRole('heading', { name: 'Description' }).closest('section')
   const heading = screen.getByRole('heading', { name: item.title }).closest('.page-heading')
@@ -810,7 +830,7 @@ test('the file picker validates the complete selection before uploading and incl
   renderView(<ActionAttachments item={item} reader={reader} />)
   const file = new File([new Uint8Array(PDF_BYTES + 1)], 'large.pdf', { type: 'application/pdf' })
   const picker = screen.getByLabelText('Upload PDF')
-  fireEvent.change(picker, { target: { files: [new File(['valid'], 'valid.pdf'), file] } })
+  fireEvent.drop(picker.parentElement!, { dataTransfer: { files: [new File(['valid'], 'valid.pdf'), file] } })
   expect(await screen.findByRole('alert')).toHaveTextContent('large.pdf: The PDF exceeds the 20 MiB limit. This selection has not been uploaded.')
   expect(uploads).toEqual([])
   for (const invalid of [new File([], 'empty.pdf'), new File(['image'], 'image.png')]) {
@@ -818,8 +838,9 @@ test('the file picker validates the complete selection before uploading and incl
     expect(screen.getByRole('alert')).toHaveTextContent(`${invalid.name}: Select a non-empty PDF. This selection has not been uploaded.`)
     expect(uploads).toEqual([])
   }
-  fireEvent.change(picker, {
-    target: { files: [new File([new Uint8Array(PDF_BYTES)], 'exact.pdf', { type: 'application/pdf' })] },
+  expect(screen.getByRole('button', { name: 'Choose another file' })).toBeEnabled()
+  fireEvent.drop(picker.parentElement!, {
+    dataTransfer: { files: [new File([new Uint8Array(PDF_BYTES)], 'exact.pdf', { type: 'application/pdf' })] },
   })
   await waitFor(() => expect(uploads).toEqual([PDF_BYTES]))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Upload PDF' })).toBeEnabled())
@@ -1186,7 +1207,7 @@ test('the actions list and board render in Spanish', async () => {
   expect(screen.getByRole('combobox', { name: 'Filtrar por estado' })).toHaveDisplayValue('Todos los estados')
   expect(screen.getByText('Filtrar por etiquetas')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Limpiar filtros' })).toBeVisible()
-  fireEvent.click(screen.getByRole('button', { name: 'Kanban' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Tablero' }))
   const board = await screen.findByRole('region', { name: 'Tablero de actuaciones' })
   expect(await within(board).findByRole('region', { name: 'Pidiendo presupuestos' })).toBeVisible()
   const detected = within(board).getByRole('region', { name: 'Detectado' })
@@ -1211,7 +1232,7 @@ test('the action detail renders in Spanish with Spanish number formats', async (
   expect(screen.getByLabelText('Nuevo comentario')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Publicar comentario' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Subir PDF' })).toBeEnabled()
-  expect(screen.getByText('Puedes seleccionar varios documentos.')).toBeVisible()
+  expect(screen.getByText(/Selecciona o suelta aquí uno o varios PDF/)).toBeVisible()
   expect(await screen.findByRole('button', { name: 'Descargar quote.pdf' })).toHaveAttribute('title', 'Descargar PDF')
   expect(screen.getByText(/^1 de 20 PDFs activos\./)).toBeVisible()
   expect(screen.getByText('1,46 KiB ·', { exact: false })).toHaveTextContent('1,46 KiB · Alice')

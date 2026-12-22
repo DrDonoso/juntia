@@ -279,8 +279,8 @@ with [trusted proxies](#trusted-proxies).
 ## After the first start
 
 1. Sign in at `/login` on your hostname with the administration account, and open
-   **Administration** in the user menu (the avatar at the top right). The administration is not
-   linked from the residents' navigation.
+   **Administration** at the top of the sidebar or in the user menu (the avatar at the top right).
+   Only administrators see these links.
 2. **Settings > General:** set the community name, shown in the header, the browser tab and on
    home screens.
 3. **Settings > Dwellings:** create the dwellings, then **Arrange dwellings** to lay them out like
@@ -292,8 +292,8 @@ with [trusted proxies](#trusted-proxies).
 6. **Settings > Features:** turn Events on (off by default), or turn Actions or the ownership
    coefficients off.
 
-Administrators use the residents' pages too: **Community portal**, in the user menu or at the bottom
-of the administration's sidebar, opens them with the same session. The administration account has
+Administrators use the residents' pages too: **Portal** at the top of the sidebar or **Community
+portal** in the user menu opens them with the same session. The administration account has
 no dwelling, so it is not listed in Neighbors and cannot hold the presidency: if you live in the
 community, give it your dwelling in **Settings > Users**.
 

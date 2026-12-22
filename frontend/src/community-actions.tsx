@@ -8,11 +8,11 @@ import type {
   ActionHistoryPage, ActionLabelOut, ActionOut, ActionPage, UserAuthOut,
 } from './api/schema.gen'
 import { useReaderAuth } from './auth'
-import { Modal, Notice, byteSize, hasControlCharacters, useAction, useDraftGuard } from './shared'
+import { FileDrop, Modal, Notice, byteSize, hasControlCharacters, useAction, useDraftGuard, useFeatures, useFeedback } from './shared'
 import {
   ActionFeatureGate, ActionLabelBadge, ActionPagination, ActionTime, Actor, PDF_BYTES, PDF_COUNT, PDFControls, StatusBadge,
   StatusControl, StatusOptions, actionDraft, actionRequestParams, attachmentCountLabel, canModerate, commentCountLabel,
-  isActionStatus, rebaseActionDraft, useActionLabels,
+  isActionStatus, rebaseActionDraft, useActionLabels, type ActionStatus,
 } from './community-action-shared'
 import { ActionsBoard } from './community-actions-board'
 import { ActionEvents } from './community-events'
@@ -21,7 +21,7 @@ import { formatNumber, lowerCase, useI18n, type Translate } from './i18n'
 import { Icon } from './icons'
 import { MarkdownText } from './markdown'
 import { MarkdownField } from './markdown-field'
-import { activeUpload, uploads, useUploads } from './uploads'
+import { activeUpload, pdfProblem, uploads, useUploads } from './uploads'
 
 type LabelError = 'actions.editor.labelInvalid' | 'actions.editor.labelLimit'
 
@@ -190,6 +190,24 @@ function ActionsListing() {
   const navigate = useNavigate(), location = useLocation()
   const basePath = '/actions'
   const board = params.get('view') === 'board'
+  const feedback = useFeedback()
+  const follow = useRef<HTMLAnchorElement>(null)
+  function statusSaved(status: ActionStatus) {
+    const closed = status === 'done' || status === 'discarded'
+    const scope = params.get('scope') || 'open'
+    const hidden = params.get('status') ? params.get('status') !== status : scope !== 'all' && closed !== (scope === 'closed')
+    const next = new URLSearchParams(params)
+    next.delete('status'); next.delete('page')
+    next.set('scope', closed ? 'closed' : 'open')
+    if (board) next.set('column', status)
+    const message = t('actions.statusControl.moved', { status: t(`actions.status.${status}`) })
+    feedback.show(hidden ? <>{message} <Link ref={follow} to={`${basePath}?${next}`}>
+      {closed ? t('actions.statusControl.showClosed') : t('actions.statusControl.showOpen')}
+    </Link></> : message)
+    if (hidden) requestAnimationFrame(() => {
+      if (document.activeElement === document.body) follow.current?.focus()
+    })
+  }
   const sort = params.get('sort') || 'activity', direction = params.get('direction') || 'desc'
   const filters = actionRequestParams(params)
   const request = new URLSearchParams(filters)
@@ -201,7 +219,7 @@ function ActionsListing() {
   })
   function change(mutate: (value: URLSearchParams) => void) {
     setParams(previous => {
-      const next = new URLSearchParams(previous); mutate(next); next.delete('page'); return next
+      const next = new URLSearchParams(previous); mutate(next); next.delete('page'); next.delete('column'); return next
     }, { replace: true })
   }
   function changeSort(column: ListSortKey) {
@@ -223,7 +241,8 @@ function ActionsListing() {
       <button type="button" className="quiet" onClick={() => void cache.invalidateQueries({ queryKey: ['actions'] })}>{t('actions.list.refresh')}</button>
     </div>
     <ActionFilters params={params} change={change} />
-    {board ? <ActionsBoard filters={filters.toString()} basePath={basePath} search={location.search} /> : <>
+    {feedback.notice}
+    {board ? <ActionsBoard filters={filters.toString()} basePath={basePath} search={location.search} onSaved={statusSaved} /> : <>
       {query.isPending && <Notice>{t('actions.list.loading')}</Notice>}
       {query.error && <Notice error>{errorMessage(query.error)}</Notice>}
       <section className="card">
@@ -242,8 +261,8 @@ function ActionsListing() {
               <td><Link className="action-title-link" to={`${basePath}/${item.id}${location.search}`}>#{item.id} · {item.title}</Link>
                 <div className="chips">{item.labels.map(label => <ActionLabelBadge key={label.id} label={label} />)}</div>
                 <small>{rich('actions.list.createdBy', { actor: () => <Actor value={item.author} /> })}</small></td>
-              <td><StatusControl item={item} hideLabel /></td>
-              <td><ActionTime value={item.updated_at} /></td>
+              <td><StatusControl item={item} hideLabel onSaved={statusSaved} /></td>
+              <td><ActionTime value={item.updated_at} compact /></td>
               <td>{commentCountLabel(item.comment_count)}<br />{attachmentCountLabel(item.attachment_count)}</td>
             </tr>)}
             {query.data?.items.length === 0 && <tr><td colSpan={4} className="empty">{t('actions.list.empty')}</td></tr>}
@@ -328,7 +347,7 @@ export function ActionComments({ itemId, reader, onHistory }: { itemId: number; 
     queryKey: ['actions', 'comments', itemId, page],
     queryFn: () => api<ActionCommentPage>(`/actions/items/${itemId}/comments?page=${page}`),
   })
-  return <section className="card" aria-labelledby="action-comments-heading"><h2 id="action-comments-heading">{t('actions.comments.title')}</h2>
+  return <section className="card" aria-labelledby="action-comments-heading"><h2 id="action-comments-heading" tabIndex={-1}>{t('actions.comments.title')}</h2>
     <form className="action-comment-form" onSubmit={event => { event.preventDefault(); if (uploading) return; void operation.run(async () => {
       await api(`/actions/items/${itemId}/comments`, 'POST', { body }); setBody(''); setPage(1)
     }, t('actions.comments.posted')) }}>
@@ -431,7 +450,7 @@ export function ActionAttachments({ item, reader }: { item: ActionOut; reader?: 
       return
     }
     for (const file of selected) {
-      const kind = !/\.pdf$/i.test(file.name) || file.size === 0 ? 'invalid' : file.size > PDF_BYTES ? 'tooLarge' : null
+      const kind = pdfProblem(file)
       if (kind) { setSelectionError({ kind, name: file.name }); return }
     }
     setPage(1)
@@ -444,15 +463,16 @@ export function ActionAttachments({ item, reader }: { item: ActionOut; reader?: 
       case 'tooLarge': return t('actions.attachments.tooLarge', { name: error.name, size: byteSize(PDF_BYTES) })
     }
   }
-  return <section className="card" aria-labelledby="action-pdfs-heading"><h2 id="action-pdfs-heading">{t('actions.attachments.title')}</h2>
+  return <section className="card" aria-labelledby="action-pdfs-heading"><h2 id="action-pdfs-heading" tabIndex={-1}>{t('actions.attachments.title')}</h2>
     <p className="muted">{t('actions.attachments.summary', { count: activeCount, max: formatNumber(PDF_COUNT), size: byteSize(PDF_BYTES) })}</p>
-    <div className="file-picker">
+    <FileDrop disabled={uploading || activeCount >= PDF_COUNT} select={selectFiles}>
       <input ref={fileInput} aria-label={t('actions.attachments.upload')} type="file" hidden multiple accept=".pdf,application/pdf" disabled={uploading || activeCount >= PDF_COUNT} onChange={event => {
         selectFiles(event.target.files); event.target.value = ''
       }} />
-      <button type="button" className="secondary" disabled={uploading || activeCount >= PDF_COUNT} onClick={() => fileInput.current?.click()}><Icon name="upload" size={16} />{t('actions.attachments.upload')}</button>
+      <button type="button" className="secondary" disabled={uploading || activeCount >= PDF_COUNT} onClick={() => fileInput.current?.click()}><Icon name="upload" size={16} />
+        {selectionError ? t('common.replaceFile') : t('actions.attachments.upload')}</button>
       <span>{t('actions.attachments.multiple')}</span>
-    </div>
+    </FileDrop>
     {selectionError && <Notice error>{selectionMessage(selectionError)}</Notice>}
     {query.isPending && <Notice>{t('actions.attachments.loading')}</Notice>}
     {query.error && <Notice error>{errorMessage(query.error)}</Notice>}
@@ -570,6 +590,7 @@ function ActionHistory({ itemId, close }: { itemId: number; close: () => void })
 
 function ActionDetail({ item, reader, basePath, search }: { item: ActionOut; reader?: UserAuthOut; basePath: string; search: string }) {
   const { t, rich } = useI18n()
+  const features = useFeatures(), feedback = useFeedback()
   const [editing, setEditing] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   return <>
@@ -583,6 +604,12 @@ function ActionDetail({ item, reader, basePath, search }: { item: ActionOut; rea
           <button onClick={() => setEditing(true)}>{t('actions.detail.edit')}</button>
         </div>
       </div></div>
+    <nav className="action-jumps" aria-label={t('actions.detail.sections')}>
+      <a href="#action-comments-heading">{t('actions.comments.title')} ({formatNumber(item.comment_count)})</a>
+      <a href="#action-pdfs-heading">{t('actions.attachments.title')} ({formatNumber(item.attachment_count)})</a>
+      {features.data?.events && !features.error && <a href="#action-events-heading">{t('events.linked.title')}</a>}
+    </nav>
+    {feedback.notice}
     <section className="card action-details">
       <h2>{t('actions.detail.description')}</h2>
       {item.description ? <MarkdownText text={item.description} /> : <p className="action-text">{t('actions.detail.noDescription')}</p>}
@@ -596,7 +623,9 @@ function ActionDetail({ item, reader, basePath, search }: { item: ActionOut; rea
       <ActionEvents action={{ id: item.id, title: item.title }} />
       <ActionComments itemId={item.id} reader={reader} onHistory={() => setHistoryOpen(true)} />
     </div>
-    {editing && <ActionEditor value={item} close={() => setEditing(false)} saved={() => setEditing(false)} />}
+    {editing && <ActionEditor value={item} close={() => setEditing(false)} saved={() => {
+      setEditing(false); feedback.show(t('actions.detail.saved'))
+    }} />}
     {historyOpen && <ActionHistory itemId={item.id} close={() => setHistoryOpen(false)} />}
   </>
 }

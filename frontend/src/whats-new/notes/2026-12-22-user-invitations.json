@@ -1,0 +1,14 @@
+{
+  "kind": "improved",
+  "audience": "admins",
+  "icon": "mail",
+  "link": "/admin/users",
+  "en": {
+    "title": "Find invitations that need resending",
+    "body": "In Users, search by name or email and filter by expired links or failed invitations. If the account was saved but the email failed, View invitation takes you to it."
+  },
+  "es": {
+    "title": "Localiza las invitaciones que necesitan un reenvío",
+    "body": "En Usuarios, busca por nombre o correo y filtra por enlaces caducados o envíos fallidos. Si la cuenta se guardó pero falló el correo, pulsa Ver invitación para ir directamente a ella."
+  }
+}

@@ -1,6 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import type { SummaryOut } from '../src/api/schema.gen'
+import { enableMobileDarkMode } from './support'
+
+test.use({ locale: 'en-US' })
 
 async function mockDashboard(page: Page) {
   await page.clock.setFixedTime(new Date('2027-06-15T12:00:00Z'))
@@ -29,6 +32,11 @@ async function mockDashboard(page: Page) {
     const json = (value: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(value) })
     if (path === '/auth/session') return json({ authenticated: true, administrator: false, name: 'Synthetic neighbor', email: 'resident@example.org', user_id: 1, dwelling_id: 1, expires_at: '2099-01-01T00:00:00Z' })
     if (path === '/settings/general') return json({ community_name: 'Synthetic community' })
+    if (path === '/features') return json({ actions: true, coefficient: true, events: false, documents: false, google_login: false })
+    if (path === '/notifications') return json({ kinds: [{ kind: 'accounts_ready', enabled: true }], today: '2027-06-15', unread: 0, items: [] })
+    if (path === '/whats-new') return json({ seen: null })
+    if (path === '/whats-new/seen') return json({ seen: [] })
+    if (path === '/version') return json({ version: 'development', build_date: '' })
     if (path === '/catalog/categories') return json([{ id: 5, name: 'Cleaning', color: '#08735a' }])
     if (path === '/catalog/tags') return json([{ id: 1, name: 'Recurring', color: '#64748b' }, { id: 2, name: 'Direct debit', color: '#64748b' }])
     if (path === '/summary') { requests.summaries.push(url); return json(summary) }
@@ -53,11 +61,70 @@ function expectContext(url: URL) {
 
 const customContext = 'start=2026-02-01&end=2026-11-30&q=receipt&tag=1&tag=2&merchant=Servi&minimum=-999&maximum=-1'
 
+test('duplicate descriptions open the chosen transaction and return to the same editable results', async ({ page }) => {
+  await mockDashboard(page)
+  const hit = { kind: 'transaction', title: 'Cleaning receipt', booking_date: '2027-01-08', amount: '-40.00', merchant: '', excerpt: null }
+  const items = [{ ...hit, id: 71 }, { ...hit, id: 72 }]
+  await page.route('**/api/search/results?*', route => route.fulfill({ json: { counts: [{ kind: 'transaction', total: 22 }], items, page: 2, pages: 2 } }))
+  await page.route('**/api/search?*', route => route.fulfill({ json: { items } }))
+  await page.route('**/api/transactions/72', route => route.fulfill({ json: {
+    id: 72, description: hit.title, booking_date: hit.booking_date, value_date: hit.booking_date, amount: hit.amount,
+    balance_after: '110.00', merchant: '', category_id: null, tags: [], classification_source: 'unclassified', version: 1,
+  } }))
+  const source = '/search?q=cleaning&kind=transaction&page=2'
+  await page.goto(source)
+  const box = page.getByRole('combobox', { name: 'Search the portal' })
+  await expect(box).toHaveValue('cleaning')
+  await page.getByRole('link', { name: /^Cleaning receipt/ }).nth(1).click()
+  const detail = page.getByRole('dialog', { name: 'Transaction details' })
+  await expect(detail.getByText('72', { exact: true })).toBeVisible()
+  await expect(detail.getByText('€110.00')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(source)
+  await expect(box).toHaveValue('cleaning')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
+  await page.keyboard.press('Control+k')
+  await expect(box).toHaveValue('cleaning')
+  await box.press('End')
+  await box.press('Backspace')
+  await expect(box).toHaveValue('cleanin')
+})
+
+test('mobile presets preserve repeated filters and the Spanish calendar ignores the browser date order', async ({ page }) => {
+  const requests = await mockDashboard(page)
+  await page.setViewportSize({ width: 320, height: 650 })
+  await page.goto('/?tag=1&tag=2&category=5')
+  await page.getByRole('button', { name: 'User menu' }).click()
+  await page.getByRole('combobox', { name: 'Language' }).selectOption('es')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('heading', { name: 'Último saldo bancario' })).toBeInViewport()
+  await expect(page.locator('.hero small')).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Filtros (3)' })).toBeVisible()
+  const period = page.getByRole('combobox', { name: 'Periodo', exact: true })
+  await period.selectOption('month')
+  await expect.poll(() => requests.summaries.at(-1)?.searchParams.get('end')).toBe('2027-06-30')
+  expect(requests.summaries.at(-1)?.searchParams.getAll('tag')).toEqual(['1', '2'])
+  await page.getByRole('button', { name: 'Quitar filtro: Recurring' }).click()
+  expect(new URL(page.url()).searchParams.getAll('tag')).toEqual(['2'])
+  await period.selectOption('custom')
+  await expect(page.getByRole('group', { name: 'Desde', exact: true })).toContainText('01/06/2027')
+  await expect(page.getByRole('group', { name: 'Hasta', exact: true })).toContainText('30/06/2027')
+  await period.selectOption('all')
+  await expect.poll(() => requests.summaries.at(-1)?.searchParams.has('start')).toBe(false)
+  await page.getByRole('button', { name: 'Filtros (2)' }).click()
+  const table = page.getByRole('table', { name: /mensual/i })
+  await expect(table).toBeHidden()
+  await page.getByRole('button', { name: 'Desglose mensual' }).click()
+  await expect(table).toContainText(/feb.*2027/i)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
 test('home opens the current year, displays actual coverage and readable monthly/category values', async ({ page }) => {
   const requests = await mockDashboard(page)
   await page.goto('/')
-  await expect(page.getByLabel('From', { exact: true })).toHaveValue('2027-01-01')
-  await expect(page.getByLabel('To', { exact: true })).toHaveValue('2027-12-31')
+  await expect(page.getByRole('group', { name: 'From', exact: true })).toContainText('01/01/2027')
+  await expect(page.getByRole('group', { name: 'To', exact: true })).toContainText('31/12/2027')
   await expect(page.locator('p.coverage')).toHaveText('Data available up to 15/02/2027.')
   expect(requests.summaries.at(-1)?.searchParams.get('start')).toBe('2027-01-01')
   await expect(page.locator('.category-share').nth(0)).toHaveText(/60\.0\s*%/)
@@ -72,13 +139,14 @@ test('home opens the current year, displays actual coverage and readable monthly
   expect(income).not.toBeNull(); expect(expense).not.toBeNull()
   expect(expense!.x - income!.x - income!.width).toBeGreaterThanOrEqual(7.9)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-  await page.screenshot({ path: 'test-results/dashboard-refined.png', fullPage: true })
+  await expect.poll(() => page.evaluate(() => document.querySelector('.hero')!.getBoundingClientRect().left >= document.querySelector('.sidebar')!.getBoundingClientRect().right)).toBe(true)
+  await page.screenshot({ path: 'test-results/dashboard-refined.png', fullPage: true, animations: 'disabled' })
   await page.getByRole('link', { name: 'View transactions', exact: true }).click()
   expect(new URL(page.url()).searchParams.get('start')).toBe('2027-01-01')
   expect(new URL(page.url()).searchParams.get('end')).toBe('2027-12-31')
 })
 
-test('category names and donut slices preserve all home filters in transaction links', async ({ page }) => {
+test('category names and bars preserve all home filters in transaction links', async ({ page }) => {
   await mockDashboard(page)
   await page.goto(`/?${customContext}`)
   await page.getByRole('link', { name: 'View transactions in category Cleaning' }).click()
@@ -86,10 +154,9 @@ test('category names and donut slices preserve all home filters in transaction l
   expect(new URL(page.url()).searchParams.get('category')).toBe('5')
   await page.goto(`/?${customContext}`)
   await page.getByRole('button', { name: 'Hide amounts', exact: true }).click()
-  const sector = page.locator('.category-chart .recharts-pie-sector path').first()
-  await expect(sector).toBeVisible()
-  const bounds = await sector.boundingBox()
-  await sector.click({ position: { x: 12, y: bounds!.height / 2 } })
+  await expect(page.locator('.category-track')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show amounts', exact: true }).click()
+  await page.locator('.category-track').first().click()
   await expect(page.getByRole('heading', { name: 'Transactions', exact: true, level: 1 })).toBeVisible()
   expectContext(new URL(page.url()))
   expect(new URL(page.url()).searchParams.get('category')).toBe('5')
@@ -121,8 +188,10 @@ test('open date bounds survive drilldowns and category shares respect privacy on
   const requests = await mockDashboard(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  await page.getByLabel('From', { exact: true }).fill('')
-  await expect(page.getByLabel('From', { exact: true })).toHaveValue('')
+  await expect(page.getByRole('heading', { name: 'Latest bank balance' })).toBeInViewport()
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
+  await page.getByRole('button', { name: 'Clear From date' }).click()
+  await expect(page.getByRole('button', { name: 'Clear From date' })).toHaveCount(0)
   await expect.poll(() => requests.summaries.at(-1)?.searchParams.has('start')).toBe(false)
   await page.getByRole('button', { name: 'Hide amounts', exact: true }).click()
   await expect(page.locator('.category-share .sensitive-value').first()).toHaveCSS('filter', 'blur(6px)')
@@ -140,6 +209,7 @@ test('a folded amount filter remains visible and removable on a phone, in either
   await mockDashboard(page)
   await page.setViewportSize({ width: 320, height: 844 })
   await page.goto('/?start=2026-05-01&end=2026-08-31')
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
   const more = page.locator('.filters summary')
   const amount = page.getByLabel('Minimum amount', { exact: true })
   await more.click()
@@ -151,8 +221,8 @@ test('a folded amount filter remains visible and removable on a phone, in either
   await expect(chip).toContainText('Minimum: €500.00')
   await expect(chip.getByRole('button')).toHaveCSS('min-height', '44px')
   for (const theme of ['light', 'dark']) {
-    if (theme === 'dark') await page.getByRole('button', { name: 'Dark mode', exact: true }).click()
-    const contrast = await page.getByLabel('From', { exact: true }).evaluate(field => {
+    if (theme === 'dark') await enableMobileDarkMode(page)
+    const contrast = await page.locator('.event-date-control').first().evaluate(field => {
       const style = getComputedStyle(field)
       function luminance(color: string) {
         const [r, g, b] = color.match(/\d+/g)!.map(channel => {

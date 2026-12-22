@@ -80,14 +80,25 @@
   list-style: none;
 }
 
-/* Every kind so far is a warning: the colour of the side and of the icon. */
+.notification-error {
+  padding: var(--space-3);
+}
+
 .notification-item {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-1) var(--space-3) var(--space-3);
   border-bottom: 1px solid var(--border);
-  border-left: 3px solid var(--warning);
+  border-left: 3px solid transparent;
+}
+
+.notification-item[data-warning] {
+  border-left-color: var(--warning);
+}
+
+.notification-item[data-warning] .notification-icon {
+  color: var(--warning-text);
 }
 
 .notification-unread {
@@ -95,9 +106,20 @@
 }
 
 .notification-icon {
+  position: relative;
   flex: none;
   margin-top: 2px;
-  color: var(--warning-text);
+  color: var(--primary);
+}
+
+.notification-unread .notification-icon::after {
+  content: '';
+  display: block;
+  width: 7px;
+  height: 7px;
+  margin: var(--space-2) auto 0;
+  background: currentColor;
+  border-radius: 50%;
 }
 
 .notification-text {
@@ -125,7 +147,7 @@
 .notification-panel .notification-body {
   margin: 2px 0 0;
   color: var(--text-muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -134,7 +156,7 @@
   display: block;
   margin-top: var(--space-1);
   color: var(--text-muted);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
 }
 
 .notification-item-actions {

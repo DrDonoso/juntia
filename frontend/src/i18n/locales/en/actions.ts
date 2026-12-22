@@ -22,6 +22,9 @@ export const actions = {
     description: 'This section has been turned off in the administration. Its data is kept.',
   },
   statusControl: {
+    moved: 'Moved to {status}.',
+    showClosed: 'View closed actions',
+    showOpen: 'View open actions',
     label: 'Status',
     labelFor: 'Status of {title}',
     saved: 'Status saved.',
@@ -80,6 +83,7 @@ export const actions = {
     removeLabel: 'Remove filter {name}',
   },
   board: {
+    column: 'Board column',
     label: 'Actions board',
     help: 'Drag cards between columns or use the status selector on each card. On mobile or with a keyboard, use the selector.',
     refresh: 'Refresh board',
@@ -156,7 +160,7 @@ export const actions = {
     title: 'Attachments',
     summary: '{count} of {max} active PDFs. Up to {size} per file.',
     upload: 'Upload PDF',
-    multiple: 'You can select several documents.',
+    multiple: 'Select or drop one or more PDFs here. All neighbors can see them.',
     failed: '{name}: {error}',
     retryLabel: 'Retry {name}',
     loading: 'Loading PDFs…',
@@ -227,6 +231,8 @@ export const actions = {
     fallbackFilename: 'document.pdf',
   },
   detail: {
+    sections: 'Action sections',
+    saved: 'Action saved.',
     back: 'Back to actions',
     eyebrow: 'ACTION #{id}',
     history: 'History',

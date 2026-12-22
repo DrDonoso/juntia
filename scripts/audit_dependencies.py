@@ -38,6 +38,12 @@ class Waiver:
 # lists the findings it waives and the waivers that no longer match one, to be removed.
 WAIVERS = (
     Waiver(
+        Package("PyPI", "pillow", "13.0.0"), "GHSA-rr9w-vmjp-9cg9", date(2027, 1, 5),
+        "No patched release yet. Juntia does not call ImageMath directly and reads shared"
+        " documents in a separate process per file. Update Pillow and remove this waiver"
+        " when a fixed release is available.",
+    ),
+    Waiver(
         Package("npm", "picomatch", "4.0.7"), "GHSA-fc5q-39xc-vjpf", date(2026, 12, 17),
         "ReDoS through crafted glob patterns, with no fixed version yet. Only Vite and Vitest use"
         " it, with the project's own patterns, to build and test the frontend: it is not in the"

@@ -33,6 +33,8 @@ export const events: Messages<typeof source> = {
     pagination: 'eventos',
   },
   cards: {
+    today: 'Hoy',
+    tomorrow: 'Mañana',
     finished: 'Evento finalizado',
     continues: 'Continúa',
     continuesLastDay: 'Continúa · Último día',

@@ -1,6 +1,15 @@
 // Custom SVG icons: a 24-by-24 canvas, 2-pixel strokes and currentColor, so every platform shows the
 // same shapes in both themes.
 const paths = {
+  wrench: <path d="M21 6.5a6.3 6.3 0 0 1-7.7 7.4l-6.4 6a2.2 2.2 0 0 1-3.2-3.1l6.2-6.3A6.2 6.2 0 0 1 17.4 3l-4 4 3.4 3.4Z" />,
+  building: <path d="M2 21h20M4 21V5l10-3v19m0-14 6 2v12M8 8h2m-2 4h2m-2 4h2m7-4h.1m0 4h.1" />,
+  addressBook: <><rect x="5" y="3" width="16" height="18" rx="2.5" /><circle cx="13" cy="10" r="2.4" /><path d="M9.5 17c0-4.2 7-4.2 7 0M3 8h4m-4 4h4m-4 4h4" /></>,
+  transfers: <path d="M3 7h17l-4-4m5 14H4l4 4" />,
+  branch: <><circle cx="5" cy="12" r="2.5" /><circle cx="19" cy="5" r="2.5" /><circle cx="19" cy="19" r="2.5" /><path d="M7.5 12H9c5 0 1-7 7.5-7M9 12c5 0 1 7 7.5 7" /></>,
+  toggles: <><rect x="3" y="3" width="18" height="7" rx="3.5" /><rect x="3" y="14" width="18" height="7" rx="3.5" /><path d="M7 6.5h.1m10 11h.1" strokeWidth="3" /></>,
+  drive: <><rect x="2" y="12" width="20" height="8" rx="2" /><path d="m2.3 13 3.3-8q.4-1 2-1h9q1.5 0 2 1l3.1 8M6 16h.1m4 0h.1" /></>,
+  archive: <><rect x="3" y="3" width="18" height="5" rx="1" /><path d="M5 8v12h14V8m-9 5h4" /></>,
+  list: <path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1" />,
   home: <><path d="M3 10.2 12 3l9 7.2" /><path d="M5.6 12.2V20a1 1 0 0 0 1 1h10.8a1 1 0 0 0 1-1v-7.8" /></>,
   dashboard: <><rect x="3" y="3" width="7.4" height="8.4" rx="1.4" /><rect x="13.6" y="3" width="7.4" height="5.2" rx="1.4" /><rect x="3" y="14.6" width="7.4" height="6.4" rx="1.4" /><rect x="13.6" y="11.4" width="7.4" height="9.6" rx="1.4" /></>,
   receipt: <><path d="M6 2.8h12v18.4l-2.4-1.6-2.4 1.6L12 19.6l-1.2 1.6-2.4-1.6L6 21.2Z" /><path d="M9.4 8h5.2M9.4 12h5.2" /></>,

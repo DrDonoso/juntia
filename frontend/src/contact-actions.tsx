@@ -7,15 +7,21 @@ export function ContactActions({ name, edit, history, remove, readOnly = false }
   name: string; edit: () => void; history: () => void; remove: () => void; readOnly?: boolean
 }) {
   const { t } = useI18n()
-  const id = useId(), trigger = useRef<HTMLButtonElement>(null), menu = useRef<HTMLDivElement>(null)
-  const buttons = useRef<(HTMLButtonElement | null)[]>([])
-  const [open, setOpen] = useState<'first' | 'last' | null>(null)
-  const [position, setPosition] = useState({ top: 0, left: 0 })
   const options = [
     { id: 'edit', label: t('common.edit'), run: edit }, { id: 'history', label: t('common.history'), run: history },
     { id: 'delete', label: t('common.delete'), run: remove, danger: true },
   ].filter(option => !readOnly || option.id === 'history')
-  const label = t('contacts.menu.label', { name })
+  return <MoreActions label={t('contacts.menu.label', { name })} title={t('contacts.menu.title')} options={options} />
+}
+
+export function MoreActions({ label, title, options, disabled = false, showTitle = false }: {
+  label: string; title: string; disabled?: boolean; showTitle?: boolean
+  options: { id: string; label: string; accessibleLabel?: string; run: () => void; danger?: boolean }[]
+}) {
+  const id = useId(), trigger = useRef<HTMLButtonElement>(null), menu = useRef<HTMLDivElement>(null)
+  const buttons = useRef<(HTMLButtonElement | null)[]>([])
+  const [open, setOpen] = useState<'first' | 'last' | null>(null)
+  const [position, setPosition] = useState({ top: 0, left: 0 })
   const positionMenu = useCallback(() => {
     if (!trigger.current || !menu.current) return
     const bounds = trigger.current.getBoundingClientRect()
@@ -47,13 +53,13 @@ export function ContactActions({ name, edit, history, remove, readOnly = false }
   }, [open, positionMenu])
   function dismiss() { setOpen(null); trigger.current?.focus({ preventScroll: true }) }
   return <div className="contact-actions">
-    <button ref={trigger} type="button" className="quiet icon-button" title={t('contacts.menu.title')} aria-label={label}
+    <button ref={trigger} type="button" className={showTitle ? 'quiet' : 'quiet icon-button'} title={title} aria-label={label} disabled={disabled}
       aria-haspopup="menu" aria-expanded={!!open} aria-controls={open ? id : undefined}
       onClick={() => setOpen(open ? null : 'first')} onKeyDown={event => {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
           event.preventDefault(); setOpen(event.key === 'ArrowUp' ? 'last' : 'first')
         }
-      }}><Icon name="more" /></button>
+      }}><Icon name="more" />{showTitle && title}</button>
     {open && createPortal(<div id={id} ref={menu} role="menu" aria-label={label} className="contact-menu" style={position}
       onKeyDown={event => {
         const current = buttons.current.findIndex(button => button === document.activeElement)
@@ -67,7 +73,8 @@ export function ContactActions({ name, edit, history, remove, readOnly = false }
         if (event.key === 'Tab') dismiss()
       }}>
       {options.map((option, index) => <button key={option.id} ref={node => { buttons.current[index] = node }} role="menuitem"
-        type="button" className={`quiet${option.danger ? ' danger' : ''}`} onClick={() => { dismiss(); option.run() }}>{option.label}</button>)}
+        type="button" disabled={disabled} aria-label={option.accessibleLabel}
+        className={`quiet${option.danger ? ' danger' : ''}`} onClick={() => { dismiss(); option.run() }}>{option.label}</button>)}
     </div>, document.body)}
   </div>
 }

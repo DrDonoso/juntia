@@ -265,11 +265,12 @@ export function DocumentStorageCard({ storage }: { storage: DocumentStorageOut }
     <Meter label={t('storage.documents.meter')} used={storage.stored_bytes} limit={storage.quota_bytes} />
     <dl className="storage-breakdown">
       <div><dt>{t('storage.documents.current')}</dt><dd>{byteSize(storage.current_bytes)} · {t('storage.documents.files', { count: storage.files })}</dd></div>
-      <div><dt>{t('storage.documents.previous')}</dt><dd>{byteSize(storage.previous_bytes)} · {t('storage.documents.versions', { count: storage.previous_versions })}</dd></div>
-      <div><dt>{t('storage.documents.deleted')}</dt><dd>{byteSize(storage.deleted_bytes)} · {t('storage.documents.files', { count: storage.deleted_files })}</dd></div>
+      <div><dt><Link to="/admin/cleanup#document-versions">{t('storage.documents.previous')}</Link></dt><dd>{byteSize(storage.previous_bytes)} · {t('storage.documents.versions', { count: storage.previous_versions })}</dd></div>
+      <div><dt><Link to="/admin/deleted-documents">{t('storage.documents.deleted')}</Link></dt><dd>{byteSize(storage.deleted_bytes)} · {t('storage.documents.files', { count: storage.deleted_files })}</dd></div>
       {storage.administrator_bytes > 0 && <div><dt>{t('storage.documents.administrator')}</dt><dd>{byteSize(storage.administrator_bytes)}</dd></div>}
       <div><dt>{t('storage.documents.uploads')}</dt><dd>{byteSize(storage.upload_bytes)} · {t('storage.documents.uploadCount', { count: storage.uploads })}</dd></div>
     </dl>
+    <p className="storage-hint">{t('storage.documents.recoverable', { size: byteSize(storage.previous_bytes + storage.deleted_bytes) })}</p>
     <p className="storage-hint"><a href="#document-limits">{t('storage.documents.change')}</a></p>
     {state === 'full' && <Notice error>{t('storage.documents.full')}</Notice>}
     {state === 'warning' && <p className="notice warning" role="status">{t('storage.documents.near')}</p>}
@@ -332,7 +333,7 @@ export function PreviousDocumentVersions() {
   })
   useEffect(() => { if (outcome) heading.current?.focus() }, [outcome])
   const title = t('storage.documents.previousVersions.title')
-  return <section className="card" aria-labelledby={headingId}>
+  return <section id="document-versions" className="card" aria-labelledby={headingId}>
     <h2 id={headingId} ref={heading} tabIndex={-1}>{title}</h2>
     <label className="storage-search">{t('storage.documents.previousVersions.search')}<input type="search" maxLength={200} value={search}
       onChange={event => { setSearch(event.target.value); setPage(1) }} /></label>

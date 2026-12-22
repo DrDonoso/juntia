@@ -8,6 +8,11 @@ export const neighbors = {
     loading: 'Loading neighbors…',
   },
   directory: {
+    view: 'Directory view',
+    plan: 'Floor plan',
+    list: 'List',
+    jump: 'Go to dwelling',
+    choose: 'Select a dwelling',
     neighborCount: { one: '{count} neighbor', other: '{count} neighbors' },
     noNeighbors: 'This dwelling has no neighbors in the directory yet.',
     you: 'You',
