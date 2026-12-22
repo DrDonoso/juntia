@@ -47,6 +47,7 @@ def test_reader_and_admin_security(admin, config):
     }) as client:
         assert client.get("/api/summary").status_code == 401
         assert client.get("/api/transactions").status_code == 401
+        assert client.get("/api/transactions/1").status_code == 401
         assert client.post("/api/admin/rules", json={}).status_code == 401
         for path in ["/api/auth/register", "/api/users"]:
             assert client.post(path, json={}).status_code in {404, 405}
@@ -175,6 +176,10 @@ def test_totals_filters_and_bank_order(admin):
     assert commit(admin, preview(admin, statement_pdf(rows=rows))).status_code == 200
     listed = admin.get("/api/transactions").json()["items"]
     assert [row["balance_after"] for row in listed] == ["160.00", "180.00", "200.00"]
+    for row in listed[:2]:
+        assert admin.get(f"/api/transactions/{row['id']}").json() == row
+    missing = admin.get("/api/transactions/999999")
+    assert missing.status_code == 404 and missing.json() == {"code": "transaction_not_found"}
     total = admin.get("/api/summary").json()
     assert total["income"] == "200.00" and total["expense"] == "40.00"
     assert total["balance"] == "160.00"
