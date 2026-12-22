@@ -62,9 +62,10 @@ language.
 - The administration sidebar groups **Finances** (Import, Classify transactions, Rules, Categories
   and tags, Manage statements), **Settings** (General, Features, Dwellings, Users, Community labels,
   Storage) and **Housekeeping** (Free up space, Deleted documents, Document reading, Deleted
-  contacts). **Community portal**, at its bottom, opens the residents' pages with the same session.
-- The administration is not linked from the residents' navigation, on any screen size:
-  administrators open it with **Administration** in the user menu. Signed out, `/admin` leads to the
+  contacts). On short screens, expand a group to see its links; the current group opens first.
+- Only administrators see the **Portal / Administration** switch at the top of the sidebar. It stays
+  in reach when the menu scrolls. Both areas use the same session and are also linked from the
+  user menu. Signed out, `/admin` leads to the
   sign-in, which returns there; for an account without the role it shows "Page not found.". The
   server checks the role on every request, independently of that.
 - Old bookmarks such as `/admin/actions`, `/admin/actions/<id>`, `/admin/neighbors` and
@@ -77,7 +78,8 @@ language.
 - The avatar at the top right opens the user menu: for administrators, **Administration** on the
   community pages or **Community portal** on the administration pages; then **My profile**,
   **What's new**, the **Language** selector and **Sign out**. Next to it are the **Hide amounts**
-  button (residents' pages) and the light and dark theme button. The navigation and the avatar menu
+  button (on financial and search pages) and, on desktop, the light and dark theme button.
+  On a phone, switch themes inside the user menu. The navigation and the avatar menu
   work with the keyboard and return the focus when closed with Escape.
 - The top bar of every page, the administration's included, has the [search](#search) box: at 720
   pixels wide or less, a magnifier before the buttons at the top right opens it.
@@ -108,8 +110,9 @@ they type:
   text fields, goes to the box from any page without an open dialog.
 - A result opens its page: the action, the event over the agenda, the folder, the file in its folder
   (in the viewer, or its **Info** when the viewer cannot show it), the neighbor marked in the
-  directory, the contact's details, or **Transactions** filtered by the transaction's description
-  and day. Like any page, the addresses of files (`/documents/folders/<id>?file=<id>`, or
+  directory, the contact's details, or the exact transaction (`/transactions?transaction=<id>`),
+  even if several have the same day and description. Close a transaction to return to where you
+  opened it. Like any page, the addresses of files (`/documents/folders/<id>?file=<id>`, or
   `/documents?file=<id>` at the top level), neighbors (`/neighbors?neighbor=<id>`) and contacts
   (`/contacts?contact=<id>`) can be bookmarked and shared.
 - At 720 pixels wide or less, the magnifier opens the search under the top bar; choosing a result,
@@ -137,7 +140,8 @@ order as the box:
 - A kind's filter (`&kind=action`, `event`, `folder`, `file`, `neighbor`, `contact` or
   `transaction`) lists every match of that kind, 20 per page (`&page=2`…), up to 500 pages: more
   words narrow a broader search.
-- The address keeps the search, the filter and the page, so Back returns to them and they can be
+- The search box keeps your words ready to edit. The address keeps the search, the filter and
+  the page, so Back returns to them and they can be
   bookmarked. Amounts follow **Hide amounts**, whose button is on this page too.
 
 <p align="center">
@@ -172,11 +176,12 @@ order as the box:
 
 ## Notifications
 
-- Every account sees a **bell** at the top of every page, next to the theme button, with how many
-  notifications are unread (**9+** above nine).
+- The **bell** in the top bar counts unread notifications (**9+** above nine). A dot and bold
+  title mark unread items. A warning icon and amber stripe distinguish a missing statement
+  from news and comments. If the list cannot load, retry from the bell or notification settings.
 - The bell opens the list, newest first: what each notification is about, one line of explanation
   and how long ago it came. Its title opens its own page (the action, the event, the Overview of a
-  month…) and counts it as read; the check mark marks it as read, the cross dismisses it, and **Mark
+  month…) and counts it as read; the check mark marks it as read, the archive icon dismisses it, and **Mark
   all as read** does it for all of them. Escape, a click outside or the bell close the list; on a
   phone it spans the screen.
 - Nobody is told what they did themselves, and doing something on an action or an event (commenting
@@ -245,14 +250,18 @@ the original PDFs belong to the administration; see
 
 - The period defaults to the current calendar year (1 January to 31 December, in the browser's
   time zone). Dates in the address override it, and clearing a date leaves that end open.
+  On both finance pages, choose **This month**, **This year**, **All dates** or **Custom**.
+  Dates are day first in either language. On a phone, **Filters** expands the other controls;
+  the dates and removable filters stay visible when folded.
 - **Latest bank balance** is the balance observed on the latest booking date in the whole ledger.
   It and **Data available up to** do not change with the filters. **Selected period and filters**
   groups the income, expenses and net flow of the matching transactions. When nothing matches,
   you can clear the filters and show all dates; an empty ledger says that nothing has been imported.
-- **Monthly trend** compares income and expenses per month; net flow is green when positive, red
-  when negative and neutral at zero.
+- **Monthly trend** compares income (left bar) and expenses (right bar) per month. On a phone,
+  **Monthly breakdown** opens the table. Net flow is green when positive, red when negative and
+  neutral at zero.
 - **Expenses by category** shows each category's share of the period's expenses, uncategorized
-  expenses included; both the chart slices and the legend are clickable. **Top merchants** lists
+  expenses included; each horizontal bar, its label and its figures are one link. **Top merchants** lists
   where the money went.
 - Every chart, category and merchant link opens **Transactions** with the same dates and filters,
   restricted to expenses. Uncategorized transactions and transactions without a merchant have their
@@ -272,7 +281,7 @@ the original PDFs belong to the administration; see
 
 ### Hide amounts
 
-The eye button next to the theme button blurs amounts, chart figures and tooltips in the residents'
+The eye button in the top bar blurs amounts, chart figures and tooltips in the residents'
 pages, for reading the finances in public. Amounts are visible by default and the choice is kept in
 that browser; screen readers announce "Hidden amount". The administration is never blurred. It is a
 visual aid only: the data is still in the page and the API.
@@ -282,10 +291,13 @@ visual aid only: the data is still in the page and the API.
 - **Import**: upload and review statements; see [importing statements](importing-statements.md).
 - **Classify transactions**: the ledger with an editor for each transaction's category, merchant and
   tags. Original bank fields cannot be edited.
-- **Rules**: automatic classification, with a preview on the stored history before applying a rule.
+- **Rules** lists conditions, results and status by priority. **Edit** opens one rule at a time.
+  Saving a rule does not change existing transactions. **Preview on history** shows the count and
+  a sample before you confirm applying the form's values, which may replace manual corrections.
 - **Categories and tags**: the financial catalog, with colors. A category or tag can only be deleted
   while it is not in use.
-- **Manage statements**: download the original PDFs or delete an import.
+- **Manage statements**: download the original PDFs or delete an import. The confirmation shows
+  how many transactions will be removed and how many are backed by other statements.
 
 The tag picker (shared with Contacts and Actions) suggests existing tags as you type, most used
 first, and shows each tag's color as a chip. Space, Enter, a comma or leaving the field adds the
@@ -295,8 +307,8 @@ orphan tag, and an existing name keeps its color. Financial tags, action labels 
 three independent catalogs.
 
 <p align="center">
-  <img src="screenshots/rules.png" alt="Classification rules page: a rule form and its preview on the transaction history" width="900"><br>
-  <sub><b>Rules</b>, with the preview of a rule on the stored history (synthetic demo data).</sub>
+  <img src="screenshots/rules.png" alt="Classification rules, with each priority, condition, result and status" width="900"><br>
+  <sub><b>Rules</b> in priority order (synthetic demo data).</sub>
 </p>
 
 ## Actions
@@ -329,7 +341,9 @@ characters of Markdown. See [Markdown and images](#markdown-and-images).
 - The **Kanban** board has one column per status, ordered by recent activity, with its own pages of
   20 cards and counts that cover every match. Drag cards between columns on desktop, or use the
   status selector on each card (touch and keyboard). Closed columns accept drops even while their
-  cards are hidden. There is no manual ordering inside a column.
+  cards are hidden. On a phone, choose one column with its count instead of scrolling sideways.
+  If a change hides an action, the confirmation links to the corresponding open or closed list.
+  An action's header links directly to its comments, attachments and events when enabled.
 
 <p align="center">
   <img src="screenshots/actions-board.png" alt="Kanban board of community actions" width="900"><br>
@@ -378,8 +392,8 @@ sites open in a new tab, and headings are shown smaller than the page's own head
 
 ### Attachments
 
-- Save the action first, then use **Upload PDF** in **Attachments**. You can select several PDFs at
-  once, also from Android and iOS file pickers. They upload one at a time, even if you move to
+- Save the action first, then use **Upload PDF** in **Attachments** or drop PDFs onto the picker.
+  You can select several at once, also on Android and iOS. They upload one at a time, even if you move to
   another page in Juntia. Keep the tab open and stay signed in. Progress and any failures appear
   above the page, with a link to the action. **Retry** sends only the affected file when possible.
 - Each PDF may be up to **20 MiB** (20,971,520 bytes) and each action may have **20 active PDFs**.
@@ -447,7 +461,9 @@ stop concurrent edits from overwriting each other.
   **Past** lists finished events, newest first. **All** combines both in date order and opens on the
   page that contains today; there, finished events appear muted (and are announced as finished to
   screen readers). **Deleted** is read-only.
-- Search by title; pages hold 20 day entries. The agenda refreshes automatically.
+- Search by title; pages hold 20 day entries. The agenda refreshes automatically and marks
+  **Today** and **Tomorrow** in the community time zone. Back returns from the event to your
+  filtered agenda without stepping through individual keystrokes.
 - A multi-day event shows a full card on its first day and a **Continues** row on each following day,
   marked **Continues · Last day** on the final one. All rows open the same event.
 - An event has a title and an optional location (up to 200 characters each), an optional description
@@ -518,13 +534,14 @@ PDFs attached to actions.
 
 ### Folders and files
 
-- Folders and files appear as cards, folders first, sorted by name, last change or size. A folder
-  shows how many files it holds and their size; a file shows its size, its date and, when it has
-  several, its version. The path under the title leads back to the folders above.
+- Switch between **Grid** and **List**. Compact folders come first, sorted by name, last change or
+  size. A folder shows how many files it holds and their size; a file shows its type, size, last
+  change and version. The path under the title leads back to the folders above.
 - **New folder** creates a folder inside the current one (up to 10 levels and 1000 items per
   folder). Names have up to 200 characters, without `/ \ : * ? " < > |`, and are unique in each
   folder regardless of case.
-- **Upload files** sends one or several files to the current folder. An upload whose name is
+- **Upload to…** names the destination folder even during a search across folders. The current
+  formats and size limits appear beside the visibility reminder. An upload whose name is
   already in use gets a number, such as "Minutes (2).pdf". Accepted files are PDFs; JPG, PNG, GIF,
   WebP and HEIC pictures; Word, Excel and PowerPoint files and their OpenDocument equivalents,
   without macros; plain text and CSV; and phone videos (MP4, M4V, MOV). Each file may take 50 MiB
@@ -535,8 +552,9 @@ PDFs attached to actions.
   retrying a connection have separate messages. Keep the tab open and stay signed in. Once a file
   is saved, its card is highlighted and a confirmation with **View file** clears after five seconds
   unless focused. Searching by content can take longer. Errors stay until dismissed or resolved.
-  An interrupted upload continues where it stopped when you **Retry** it within a day.
-- The **eye** shows a file in Juntia's own viewer, with its download: PDFs in the browser's PDF
+  An interrupted upload continues where it stopped when you **Retry** it within a day. For an
+  invalid file, **Choose another file** keeps the same destination.
+- The file name indicates **Preview** or **Download**. The viewer shows PDFs in the browser's PDF
   viewer, pictures, videos, and text and CSV files, CSV files as a table, in the encoding they were
   saved with (large text files show their first MiB). On phones and tablets, and in browsers that
   cannot show PDFs inside a page, PDFs open in a new tab instead. Pictures and videos the browser
@@ -568,6 +586,9 @@ The **⋮** button at the top right of each card offers:
   ZIP file with everything inside it.
 - **Select**, like the card's checkbox. With items selected, a bar shows how many there are and what
   they hold, and **Download ZIP** downloads them together (up to 100 items, 5000 files and 10 GiB).
+  Selection follows you across folders, searches and pages while you stay in Documents. **View
+  selection** shows each location and lets you remove individual items. A selected folder already
+  includes its contents, so choosing a file inside it does not add it to the ZIP or the size twice.
 - **Rename** (files keep their extension), **Move to…** (choose the destination folder) and **Upload
   new version** (a file of the same type, which becomes the current one; earlier versions stay
   downloadable from **Info**), for those allowed to change the item.
@@ -620,6 +641,8 @@ keep working in the administration.
 - The community president has a gold medal next to their name, with a "Community president" tooltip
   on hover, focus or touch.
 - Account state, last sign-in and ownership coefficients are not part of the directory.
+- Use **Go to dwelling** to find a door directly. With a saved layout you can switch between
+  **Floor plan** and **List** by floor, keeping the person found by search highlighted.
 - Until a [layout](#dwelling-layout) is saved, dwellings follow a natural order: labels starting with
   a number sort as floors (`2 A` before `10 A`), a few Spanish floor names (ground floor, mezzanine
   and attic) are recognized, and other labels sort naturally.
@@ -721,12 +744,13 @@ dwelling**.
   the address bar, and it is used only when the person saves a password or continues with Google.
   If the page is reloaded before that, open the email again.
 - The users list shows each account's status (**Pending activation**, **Active**, **Deactivated**),
-  the invitation state (**Not sent**, **Delivery pending**, **Accepted by SMTP**, **Delivery
+  the invitation state (**Not sent**, **Delivery pending**, **Accepted by the mail server**, **Delivery
   failed**, **Link expired**), the sign-in methods and the **Last sign-in** (**Never** before the
   first one).
 - If sending fails, the account stays pending and the failed link is invalidated: fix the email
   settings and use **Resend invitation**, which creates a new link and invalidates the old ones.
-  "Accepted by SMTP" means the mail server accepted the message, not that it reached the inbox.
+  **View invitation** takes you to the saved account, so there is no need to create it again.
+  Acceptance by the mail server does not mean the invitation reached the inbox.
 
 ### Signing in and recovering a password
 
@@ -746,8 +770,9 @@ administrator's 10 attempts count per client address, so failures elsewhere neve
 ### Managing users
 
 - Sort the list by **User**, **Phone**, **Dwelling**, **Status** or **Last sign-in** (click again to
-  reverse), and filter it by dwelling; the sorting stays in the address. Missing phones and
-  **Never** stay last.
+  reverse), search by name or email and filter by dwelling or expired and failed invitations.
+  Sorting stays in the address. Missing phones and **Never** stay last. **More** groups the
+  actions to deactivate, reactivate or permanently delete another account.
 - Administrators have an **Administrator** badge next to their name, and accounts without a
   dwelling show **No dwelling**.
 - Editing the name or dwelling keeps the account. **Changing the email** signs the account out,
@@ -820,7 +845,7 @@ membership. Configure it as described in [configuration](configuration.md#google
 ## Administration
 
 Administrators manage the community at `/admin`, which they open with **Administration** in the
-user menu. Finances are described [above](#finances-in-the-administration); users and the
+sidebar or user menu. Finances are described [above](#finances-in-the-administration); users and the
 presidency in [accounts and sign-in](#accounts-and-sign-in) and [Neighbors](#community-president).
 
 ### General
@@ -886,12 +911,15 @@ shared documents:
   remain;
 - **Documents**: shared documents have their own quotas. The card shows current files, earlier
   versions, deleted documents not yet purged and unfinished uploads, plus **Uploaded by the
-  technical administrator** while files of the technical administrator of earlier releases remain;
+  technical administrator** while files of the technical administrator of earlier releases remain.
+  Links to earlier versions and deleted documents show what could be freed. Withdrawn PDFs and
+  images also link to their lists under **Free up space**. Following a link deletes nothing;
 - **Server disk**: the free space against the reserve kept for uploads and imports;
 - **Shared documents limits**: the largest file and video that can be uploaded to
   [Documents](#documents) and the documents quotas per neighbor and for the community. Each has a
   slider between its minimum and maximum, which stops at round sizes, and a box to type an exact
-  size in MiB, which moves the slider; the (i) next to each name explains it on hover, focus or tap.
+  size in MiB or GiB, which moves the slider. Fractions of a GiB must give a whole number of MiB.
+  The (i) next to each name explains it on hover, focus or tap.
   **Save limits** applies them at once to new uploads, and the page warns when a quota is below
   what is already stored. **Change the limits**, on the Documents card, leads here.
 - **Storage by neighbor**: each person who stored files, administrators and deleted accounts
