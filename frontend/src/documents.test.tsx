@@ -148,7 +148,7 @@ function options(name: string) {
   return within(screen.getByRole('menu', { name: `Options for ${name}` })).getAllByRole('menuitem').map(item => item.textContent)
 }
 
-test('folders come first, files show their size and only previewable files have the eye, opening a new tab', async () => {
+test('folders come first and each file has one link announcing preview or direct download in either view', async () => {
   const user = userEvent.setup()
   page()
   const list = await grid()
@@ -156,17 +156,22 @@ test('folders come first, files show their size and only previewable files have 
     .toEqual(['Select Minutes', 'Select Acta.pdf', 'Select Budget.docx'])
   expect(screen.getByRole('heading', { name: '3 items' })).toBeVisible()
   expect(screen.getByText(/Everything here is visible to every neighbor/)).toBeVisible()
-  const eye = list.getByRole('link', { name: 'Preview Acta.pdf' })
-  expect(eye).toHaveAttribute('href', '/api/documents/versions/v7-2/preview')
-  expect(eye).toHaveAttribute('target', '_blank')
-  expect(eye).toHaveAttribute('rel', 'noopener noreferrer')
+  const preview = list.getByRole('link', { name: 'Preview Acta.pdf' })
+  expect(preview).toHaveAttribute('href', '/api/documents/versions/v7-2/preview')
+  expect(preview).toHaveAttribute('target', '_blank')
+  expect(preview).toHaveAttribute('rel', 'noopener noreferrer')
+  await user.click(screen.getByRole('button', { name: 'List' }))
+  expect(preview).toBeVisible()
+  expect(preview.closest('ul')).toHaveAttribute('data-layout', 'list')
   expect(list.queryByRole('link', { name: 'Preview Budget.docx' })).toBeNull()
-  expect(list.getByRole('link', { name: 'Budget.docx' })).toHaveAttribute('href', '/api/documents/versions/v8-1/download')
+  expect(list.getByRole('link', { name: 'Download Budget.docx' })).toHaveAttribute('href', '/api/documents/versions/v8-1/download')
   expect(list.getByText('Version 2')).toBeVisible()
   expect(list.getByText('3 files · 3 MiB')).toBeVisible()
   await user.click(list.getByRole('link', { name: 'Minutes' }))
   expect(await screen.findByRole('heading', { name: 'Minutes', level: 1 })).toBeVisible()
   expect(await screen.findByText('This folder is empty.')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Upload to Minutes' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true')
   const path = within(screen.getByRole('navigation', { name: 'Folder path' }))
   expect(path.getByRole('link', { name: 'Documents' })).toHaveAttribute('href', '/documents')
   expect(path.getByText('Minutes')).toHaveAttribute('aria-current', 'page')
@@ -274,8 +279,8 @@ test('deleting asks for confirmation and explains that only the administrator ca
   const dialog = within(screen.getByRole('dialog', { name: 'Delete “Acta.pdf”?' }))
   expect(dialog.getByText('The file will disappear for every neighbor.')).toBeVisible()
   expect(dialog.getByText(/^Only the administrator can see deleted documents/)).toBeVisible()
-  await user.click(dialog.getByRole('button', { name: 'Delete' }))
-  expect(await screen.findByText('“Acta.pdf” deleted.')).toBeVisible()
+  await user.click(dialog.getByRole('button', { name: 'Move to deleted documents' }))
+  expect(await screen.findByText('“Acta.pdf” moved to deleted documents.')).toBeVisible()
   expect(api).toHaveBeenCalledWith('/documents/files/7', 'DELETE', { version: 2 })
 })
 
@@ -339,7 +344,7 @@ test('text and CSV files open in the portal, CSV files as a table in their own e
   expect(fetch).toHaveBeenCalledWith('/api/documents/versions/v9-1/preview', expect.objectContaining({ headers: { Range: 'bytes=0-1048575' } }))
   expect(viewer.getByRole('link', { name: 'Download' })).toHaveAttribute('href', '/api/documents/versions/v9-1/download')
   await user.click(viewer.getByRole('button', { name: 'Close' }))
-  await user.click(list.getByRole('link', { name: 'Cuotas.csv' }))
+  await user.click(list.getByRole('link', { name: 'Preview Cuotas.csv' }))
   const table = within(await screen.findByRole('table'))
   expect(table.getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['vivienda', 'cuota'])
   expect(table.getAllByRole('cell').map(cell => cell.textContent)).toEqual(['1º A', '45,00'])
@@ -354,7 +359,6 @@ test('on a computer that shows PDFs inside pages, PDFs open in the portal like t
   const list = await grid()
   for (const open of [
     () => user.click(list.getByRole('link', { name: 'Preview Acta.pdf' })),
-    () => user.click(list.getByRole('link', { name: 'Acta.pdf' })),
     () => choose(user, 'Acta.pdf', 'Preview'),
   ]) {
     await open()
@@ -388,6 +392,31 @@ test('a file the search opens shows in the viewer, or its info where the viewer 
   cleanup()
   page(null, '/documents?file=99')
   expect(await screen.findByRole('dialog', { name: 'File not available' })).toHaveTextContent('The file does not exist or has been deleted.')
+})
+
+test('a ZIP keeps hidden files across searches and pages and counts an overlapping folder only once', async () => {
+  const user = userEvent.setup()
+  browse.files = [pdf]
+  browse.limits = { ...limits, archive_max_files: 4 }
+  page()
+  await user.click((await grid()).getByRole('checkbox', { name: 'Select Acta.pdf' }))
+  const box = screen.getByRole('searchbox', { name: 'Search all documents' })
+  search = { ...search, page: 1, pages: 2, total: 2, files: [{ ...docx, folder_id: 4, location: [{ id: 4, name: 'Minutes' }], excerpt: null }] }
+  await user.type(box, 'm')
+  await user.click(await screen.findByRole('checkbox', { name: 'Select Budget.docx' }))
+  search = { ...search, page: 2, files: [], folders: [{ ...folder, location: [] }] }
+  await user.click(screen.getByRole('button', { name: /Next.*search results/ }))
+  await user.click(await screen.findByRole('checkbox', { name: 'Select Minutes' }))
+  const bar = within(screen.getByRole('region', { name: 'Selection' }))
+  expect(bar.getByRole('status')).toHaveTextContent('3 selected · 4 files · 5 MiB')
+  expect(bar.getByRole('link', { name: 'Download ZIP' })).toHaveAttribute('href', '/api/documents/archive?file=7&folder=4')
+  await user.click(bar.getByRole('button', { name: 'View selection' }))
+  const dialog = within(screen.getByRole('dialog', { name: 'View selection' }))
+  expect(dialog.getByText('Already included in a selected folder')).toBeVisible()
+  await user.click(dialog.getByRole('button', { name: 'Deselect Minutes' }))
+  await user.click(dialog.getByRole('button', { name: 'Deselect Acta.pdf' }))
+  await user.click(dialog.getByRole('button', { name: 'Close' }))
+  expect(bar.getByRole('link', { name: 'Download ZIP' })).toHaveAttribute('href', '/api/documents/archive?file=8')
 })
 
 test('the search finds folders and files anywhere in Documents, says where they are and opens their folder', async () => {
@@ -514,7 +543,7 @@ test('sending all bytes is not a save: checking has no full bar and the server s
   complete(saved)
   expect(await screen.findByRole('link', { name: 'View file: Acta (2).pdf' })).toHaveAttribute('href', '/documents?file=21')
   expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true)
-  const file = await (await grid()).findByRole('link', { name: saved.name })
+  const file = await (await grid()).findByRole('link', { name: `Preview ${saved.name}` })
   expect(file.closest('li')).toHaveAttribute('data-uploaded')
 })
 
@@ -530,8 +559,12 @@ test('the server can refuse a file after transfer without offering to resend the
   expect(screen.queryByRole('progressbar')).toBeNull()
   expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull()
   expect(screen.queryByRole('link', { name: /^View file:/ })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Dismiss Broken.pdf' }))
-  expect(screen.queryByRole('region', { name: 'Uploads' })).toBeNull()
+  const queue = within(screen.getByRole('region', { name: 'Uploads' }))
+  expect(queue.getByRole('button', { name: 'Choose another file' })).toBeEnabled()
+  uploaded = { ...pdf, id: 21, name: 'Fixed.pdf' }
+  fireEvent.change(queue.getByLabelText('Choose another file', { selector: 'input' }), { target: { files: [new File(['pdf'], 'Fixed.pdf')] } })
+  expect(await queue.findByRole('link', { name: 'View file: Fixed.pdf' })).toBeVisible()
+  expect(queue.queryByText('Broken.pdf')).toBeNull()
 })
 
 test('with Documents turned off the page explains it instead of loading documents', async () => {

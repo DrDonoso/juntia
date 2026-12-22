@@ -6,13 +6,13 @@ import { TagBadge, normalizeTagName, tagColor } from './contact-tags'
 import { PreviewLink } from './file-preview'
 import { t, useI18n } from './i18n'
 import { Icon } from './icons'
-import { Notice, authorName, connectionTime, useAction, useFeatures } from './shared'
+import { Notice, authorName, connectionTime, shortDateTime, useAction, useFeatures } from './shared'
 
 export type ActionStatus = ActionSummaryOut['status']
 export const actionStatuses: ActionStatus[] = [
   'detected', 'quoting', 'voting', 'approved', 'ordered', 'in_progress', 'done', 'discarded',
 ]
-export const PDF_BYTES = 20 * 1024 * 1024
+export { PDF_BYTES } from './uploads'
 export const PDF_COUNT = 20
 
 // Translated in the active language; the components that show them re-render on a language switch.
@@ -59,8 +59,8 @@ export function canModerate(author: ActionActorOut, reader?: UserAuthOut): boole
     || author.kind === 'resident' && reader.user_id === author.user_id)
 }
 
-export function ActionTime({ value }: { value: string }) {
-  return <time dateTime={value}>{connectionTime(value)}</time>
+export function ActionTime({ value, compact = false }: { value: string; compact?: boolean }) {
+  return <time dateTime={value} title={compact ? connectionTime(value) : undefined}>{compact ? shortDateTime(value) : connectionTime(value)}</time>
 }
 
 export function Actor({ value }: { value: ActionActorOut }) {
@@ -82,18 +82,22 @@ export function StatusBadge({ status }: { status: ActionStatus }) {
   return <span className={`tag action-status action-status-${status}`}>{t(`actions.status.${status}`)}</span>
 }
 
-export function StatusControl({ item, hideLabel = false }: { item: ActionSummaryOut; hideLabel?: boolean }) {
+export function StatusControl({ item, hideLabel = false, onSaved }: {
+  item: ActionSummaryOut; hideLabel?: boolean; onSaved?: (status: ActionStatus) => void
+}) {
   const { t } = useI18n()
   const operation = useAction(['actions'])
   const stale = operation.failure instanceof ApiError && operation.failure.code === 'action_stale'
-  return <div className="action-status-control">
+  return <div className="action-status-control" aria-busy={operation.busy}>
     <label>{!hideLabel && t('actions.statusControl.label')}<select aria-label={t('actions.statusControl.labelFor', { title: item.title })} value={item.status} disabled={operation.busy} onChange={event => {
       const status = event.target.value
       void operation.run(async () => {
         if (!isActionStatus(status)) throw new ApiError('invalid_request', 422)
         await api(`/actions/items/${item.id}`, 'PATCH', { version: item.version, status })
-      }, t('actions.statusControl.saved'))
+        onSaved?.(status)
+      }, onSaved ? '' : t('actions.statusControl.saved'))
     }}><StatusOptions /></select></label>
+    {operation.busy && <span role="status">{t('common.saving')}</span>}
     {operation.notice}
     {stale && <button type="button" className="secondary" disabled={operation.busy} onClick={() => void operation.run(async () => {
       await cache.invalidateQueries({ queryKey: ['actions'] })

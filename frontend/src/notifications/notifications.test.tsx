@@ -152,6 +152,23 @@ function fakeBrowser({ permission = 'default', answer = 'granted', subscribedWit
 }
 
 describe('the bell', () => {
+  it('keeps the bell available after an initial error and lets the reader retry', async () => {
+    const user = userEvent.setup()
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ code: 'internal_error' }, { status: 503 }))
+    renderShell()
+    await user.click(await screen.findByRole('button', { name: 'Notifications' }))
+    expect(await screen.findByText('Notifications could not be loaded.')).toBeVisible()
+    let finish!: (response: Response) => void
+    vi.mocked(fetch).mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    await user.click(screen.getByRole('button', { name: 'Retry loading' }))
+    const panel = screen.getByRole('dialog', { name: 'Notifications' })
+    expect(within(panel).getByRole('button', { name: 'Retry loading' })).toBeDisabled()
+    expect(within(panel).getByRole('status')).toHaveTextContent('Loading')
+    finish(Response.json(state))
+    expect(await screen.findByRole('button', { name: 'Notifications: 2 unread' })).toBeVisible()
+    expect(panel).toHaveFocus()
+  })
+
   it('counts the unread notifications of an administrator and opens, reads and dismisses them', async () => {
     const user = userEvent.setup()
     renderShell()
@@ -204,7 +221,7 @@ describe('the bell', () => {
     const panel = screen.getByRole('dialog', { name: 'Notificaciones' })
     expect(within(panel).getAllByRole('link')[0]).toHaveTextContent('Falta el extracto de noviembre de 2026')
     expect(within(panel).getAllByText('Sin leer')).toHaveLength(12)
-    expect(within(panel).getAllByText('Aún no se ha importado: impórtalo en Gastos > Importar.')).toHaveLength(12)
+    expect(within(panel).getAllByText('Aún no se ha importado: impórtalo en Finanzas > Importar.')).toHaveLength(12)
     expect(within(panel).getByText('ahora')).toBeInTheDocument()
     await user.click(within(panel).getByRole('button', { name: 'Marcar todas como leídas' }))
     expect(await screen.findByRole('button', { name: 'Notificaciones' })).not.toHaveTextContent(/\d/)
@@ -258,7 +275,7 @@ describe('the bell', () => {
       ['Leak in the garage', '2 comentarios y 1 PDF nuevos'],
       ['Broken gate', 'Nuevo comentario de Ana'],
       ['Nueva actuación: Leak in the garage', 'Estado: En votación'],
-      ['Ya están las cuentas de noviembre de 2026', 'Consulta los ingresos y gastos del mes en Gastos > Resumen.'],
+      ['Ya están las cuentas de noviembre de 2026', 'Consulta los ingresos y gastos del mes en Finanzas > Resumen.'],
     ])
   })
 

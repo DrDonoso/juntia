@@ -186,7 +186,7 @@ test('the search at the top finds every kind of item as it is typed and opens ea
     await expect(options).toHaveCount(6)
     await seeAll.click()
     await expect(page).toHaveURL(/\/search\?q=quokka$/)
-    await expect(box).toHaveValue('')
+    await expect(box).toHaveValue('quokka')
 
     // Only what can be read: the events go when they are turned off.
     expect((await page.request.patch('/api/admin/settings/features/events', { headers, data: { enabled: false } })).status()).toBe(200)

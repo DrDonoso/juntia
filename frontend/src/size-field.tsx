@@ -1,4 +1,4 @@
-import { useId, useMemo } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { formatNumber, useI18n } from './i18n'
 import { InfoTip, Notice, byteSize } from './shared'
 
@@ -39,19 +39,28 @@ export function parseSize(text: string, min: number, max: number): number | null
   return value >= min && value <= max ? value : null
 }
 
-/**
- * A size in whole MiB: a slider between min and max that stops at round sizes, and a box to type an
- * exact one, which moves the slider. `value` is the box's text, valid or not; while it is not a
- * number, the slider stays at `fallback`.
- */
+// Keep partial input such as "1," while editing. Only exact whole MiB can be sent to the server.
+function toMiB(input: string) {
+  if (!/^(?:\d{1,8}(?:[.,]\d{0,10})?|[.,]\d{1,10})$/.test(input.trim())) return ''
+  const value = Number(input.trim().replace(',', '.')) * 1024
+  return Number.isSafeInteger(value) ? String(value) : ''
+}
+
+function inGiB(value: number) {
+  return formatNumber(value / 1024, { useGrouping: false, maximumFractionDigits: 10 })
+}
+
 export function SizeField({ label, help, min, max, value, fallback, change, disabled = false, warning }: {
   label: string; help: string; min: number; max: number; value: string; fallback: number
   change: (value: string) => void; disabled?: boolean; warning?: string
 }) {
   const { t } = useI18n()
   const id = useId()
+  const [unit, setUnit] = useState<'MiB' | 'GiB'>('MiB')
+  const [draft, setDraft] = useState<{ text: string; mib: string } | null>(null)
   const stops = useMemo(() => sizeStops(min, max), [min, max])
   const size = parseSize(value, min, max)
+  const display = unit === 'MiB' ? value : draft?.mib === value ? draft.text : size === null ? '' : inGiB(size)
   const typed = value.trim() === '' ? Number.NaN : Number(value)
   // Out of range, the slider waits at the nearest end until the size is valid again.
   const position = nearestStop(stops, size ?? (Number.isFinite(typed) ? Math.min(max, Math.max(min, typed)) : fallback))
@@ -68,19 +77,31 @@ export function SizeField({ label, help, min, max, value, fallback, change, disa
       <div className="size-field-slider">
         <input type="range" min={0} max={stops.length - 1} step={1} value={position} disabled={disabled}
           aria-labelledby={`${id}-label`} aria-valuetext={byteSize((size ?? stops[position]) * MIB)}
-          onChange={event => change(String(stops[Number(event.currentTarget.value)]))} />
+          onChange={event => { setDraft(null); change(String(stops[Number(event.currentTarget.value)])) }} />
         <div className="size-field-scale" aria-hidden="true"><span>{byteSize(min * MIB)}</span><span>{byteSize(max * MIB)}</span></div>
       </div>
       <span className="size-field-number">
-        <input id={`${id}-input`} type="text" inputMode="numeric" autoComplete="off" spellCheck={false} value={value}
+        <input id={`${id}-input`} type="text" inputMode={unit === 'MiB' ? 'numeric' : 'decimal'} autoComplete="off" spellCheck={false} value={display}
           disabled={disabled} aria-invalid={size === null || undefined} aria-describedby={notes}
-          onChange={event => change(event.currentTarget.value)} />
-        <span aria-hidden="true">MiB</span>
+          onChange={event => {
+            const text = event.currentTarget.value
+            if (unit === 'MiB') { change(text); return }
+            const mib = toMiB(text)
+            setDraft({ text, mib })
+            change(mib)
+          }} />
+        <select aria-label={t('common.sizeField.unit', { label })} value={unit} disabled={disabled || size === null && !!display}
+          onChange={event => { setDraft(null); setUnit(event.target.value === 'GiB' ? 'GiB' : 'MiB') }}>
+          <option value="MiB">MiB</option><option value="GiB">GiB</option>
+        </select>
       </span>
     </div>
-    <p id={`${id}-hint`} className="sr-only">{t('common.sizeField.hint', { min: byteSize(min * MIB), max: byteSize(max * MIB) })}</p>
+    <p id={`${id}-hint`} className="sr-only">{unit === 'MiB'
+      ? t('common.sizeField.hint', { min: byteSize(min * MIB), max: byteSize(max * MIB) })
+      : t('common.sizeField.gibHint', { min: inGiB(min), max: inGiB(max) })}</p>
     {size === null && <Notice id={`${id}-error`} error>
-      {t('common.sizeField.invalid', { min: formatNumber(min), max: formatNumber(max) })}</Notice>}
+      {unit === 'MiB' ? t('common.sizeField.invalid', { min: formatNumber(min), max: formatNumber(max) })
+        : t('common.sizeField.gibInvalid', { min: inGiB(min), max: inGiB(max) })}</Notice>}
     {size !== null && warning && <p id={`${id}-warning`} className="notice warning size-field-warning">{warning}</p>}
   </div>
 }

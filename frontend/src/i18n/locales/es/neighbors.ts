@@ -10,6 +10,11 @@ export const neighbors: Messages<typeof source> = {
     loading: 'Cargando vecinos…',
   },
   directory: {
+    view: 'Vista del directorio',
+    plan: 'Plano',
+    list: 'Lista',
+    jump: 'Ir a vivienda',
+    choose: 'Selecciona una vivienda',
     neighborCount: { one: '{count} vecino', other: '{count} vecinos' },
     noNeighbors: 'Aún no hay vecinos en el directorio de esta vivienda.',
     you: 'Tú',

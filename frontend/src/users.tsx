@@ -4,10 +4,12 @@ import { Link, useSearchParams } from 'react-router'
 import { api, ApiError, cache, errorMessage } from './api/client'
 import type { DwellingOut, PresidencyOut, UserIn, UserOut } from './api/schema.gen'
 import { useReaderAuth } from './auth'
+import { MoreActions } from './contact-actions'
 import { DwellingLayoutEditor } from './dwelling-layout-editor'
+import { foldText } from './search'
 import { collator, lowerCase, useI18n } from './i18n'
 import { Icon } from './icons'
-import { Modal, Notice, PhoneField, PhoneLink, PresidentBadge, coefficientPercent, connectionTime, useAction, useFeatures } from './shared'
+import { Modal, Notice, PhoneField, PhoneLink, PresidentBadge, coefficientPercent, connectionTime, shortDateTime, useAction, useFeatures, useFeedback } from './shared'
 const userSortColumns = [
   { key: 'name', label: 'accounts.users.columns.name' },
   { key: 'phone', label: 'accounts.users.columns.phone' },
@@ -108,8 +110,18 @@ export function DwellingsPage() {
   </>
 }
 
-function UserForm({ value, dwellings, close, coefficientEnabled, isPresident, own }: {
+function InvitationFailure({ email, close, reveal }: { email: string; close: () => void; reveal: (email: string) => void }) {
+  const { t } = useI18n()
+  return <Modal title={t('accounts.users.invitation.failed')} close={close}>
+    <p>{email}</p>
+    <Notice error>{t('errors.codes.smtp_failed')}</Notice>
+    <button type="button" onClick={() => reveal(email)}>{t('accounts.users.viewInvitation')}</button>
+  </Modal>
+}
+
+function UserForm({ value, dwellings, close, coefficientEnabled, isPresident, own, reveal, saved }: {
   value: UserOut | null; dwellings: DwellingOut[]; close: () => void; coefficientEnabled: boolean; isPresident: boolean
+  reveal: (email: string) => void; saved: () => void
   /** The signed-in administrator's own account: its role and email address cannot change here. */
   own: boolean
 }) {
@@ -130,8 +142,11 @@ function UserForm({ value, dwellings, close, coefficientEnabled, isPresident, ow
         value ? `/admin/users/${value.id}` : '/admin/users',
         value ? 'PATCH' : 'POST', value ? { ...body, version: value.version } : body,
       )
-      close()
+      saved()
     })
+  }
+  if (action.failure instanceof ApiError && action.failure.code === 'smtp_failed') {
+    return <InvitationFailure email={email.trim()} close={close} reveal={reveal} />
   }
   return <Modal title={value ? t('accounts.users.form.editTitle') : t('accounts.users.invite')} close={close} disabled={action.busy}>
     <form onSubmit={submit}>
@@ -153,9 +168,14 @@ function UserForm({ value, dwellings, close, coefficientEnabled, isPresident, ow
   </Modal>
 }
 
-function StatusConfirmation({ user, close, isPresident }: { user: UserOut; close: () => void; isPresident: boolean }) {
+function StatusConfirmation({ user, close, isPresident, reveal }: {
+  user: UserOut; close: () => void; isPresident: boolean; reveal: (email: string) => void
+}) {
   const { t } = useI18n()
   const action = useAction(), disabling = user.status !== 'disabled'
+  if (action.failure instanceof ApiError && action.failure.code === 'smtp_failed') {
+    return <InvitationFailure email={user.email} close={close} reveal={reveal} />
+  }
   return <Modal title={disabling ? t('accounts.users.statusChange.deactivateTitle') : t('accounts.users.statusChange.reactivateTitle')} close={close} disabled={action.busy}>
     <p>{user.name} — {user.email}</p>
     <p>{disabling ? t('accounts.users.statusChange.deactivateHelp') : t('accounts.users.statusChange.reactivateHelp')}</p>
@@ -256,9 +276,14 @@ export function UsersPage() {
   const [statusUser, setStatusUser] = useState<UserOut | null>(null)
   const [deletingUser, setDeletingUser] = useState<UserOut | null>(null)
   const inviteButton = useRef<HTMLButtonElement>(null)
+  const feedback = useFeedback()
+  const [search, setSearch] = useState(''), [invitation, setInvitation] = useState('')
+  const needle = foldText(search.trim())
   const selected = params.get('dwelling') || ''
   const { sort, direction } = userSorting(params)
-  const rows = query.data?.filter(user => !selected || String(user.dwelling_id) === selected)
+  const rows = query.data?.filter(user => (!selected || String(user.dwelling_id) === selected)
+    && (!needle || foldText(user.name).includes(needle) || foldText(user.email).includes(needle))
+    && (!invitation || user.status === 'pending' && user.invitation_status === invitation))
     .sort((left, right) => compareUsers(left, right, sort, direction, status => t(`accounts.users.status.${status}`)))
   function changeSort(column: UserSort) {
     setParams(previous => {
@@ -276,6 +301,13 @@ export function UsersPage() {
       else next.delete('dwelling')
       return next
     })
+  }
+  function revealInvitation(email: string) {
+    setEditing(undefined); setStatusUser(null)
+    setInvitation(''); setSearch(email)
+    if (selected) changeDwelling('')
+    const target = query.data?.find(user => lowerCase(user.email) === lowerCase(email))
+    if (target) requestAnimationFrame(() => document.getElementById(`resend-${target.id}`)?.focus())
   }
   return <><div className="page-heading"><div><p className="eyebrow">{t('accounts.adminEyebrow')}</p><h1>{t('accounts.users.title')}</h1>
     <p className="muted">{t('accounts.users.description')}</p></div>
@@ -305,10 +337,21 @@ export function UsersPage() {
       {!changingPresidency && presidencyAction.notice}
       {presidency.error && <button type="button" className="quiet" onClick={() => void presidency.refetch()}>{t('accounts.presidency.retry')}</button>}
     </section>
-    {dwellings.data && dwellings.data.length > 0 && <section className="filters" aria-label={t('accounts.users.filters')}><label>{t('accounts.users.filterByDwelling')}<select value={selected} onChange={event => changeDwelling(event.target.value)}>
-      <option value="">{t('accounts.users.allDwellings')}</option>{dwellings.data.map(unit => <option key={unit.id} value={unit.id}>{unit.label}</option>)}
-    </select></label></section>}
-    {action.notice}
+    <section className="filters" aria-label={t('accounts.users.filters')}>
+      <label>{t('accounts.users.search')}<input type="search" maxLength={254} value={search} onChange={event => setSearch(event.target.value)} /></label>
+      <label>{t('accounts.users.filterByDwelling')}<select value={selected} onChange={event => changeDwelling(event.target.value)}>
+        <option value="">{t('accounts.users.allDwellings')}</option>{dwellings.data?.map(unit => <option key={unit.id} value={unit.id}>{unit.label}</option>)}
+      </select></label>
+      <label>{t('accounts.users.filterInvitation')}<select value={invitation} onChange={event => setInvitation(event.target.value)}>
+        <option value="">{t('accounts.users.allInvitations')}</option>
+        <option value="expired">{t('accounts.users.invitation.expired')}</option>
+        <option value="failed">{t('accounts.users.invitation.failed')}</option>
+      </select></label>
+      {(search || invitation || selected) && <button type="button" className="quiet" onClick={() => {
+        setSearch(''); setInvitation(''); if (selected) changeDwelling('')
+      }}>{t('common.filters.clear')}</button>}
+    </section>
+    {action.notice}{feedback.notice}
     {rows && <section className="card">
       {rows.length === 0 ? <p className="empty">{t('accounts.users.empty')}</p>
         : <div className="table-scroll"><table className="users-table" aria-label={t('accounts.users.table')}><thead><tr>{userSortColumns.map(column => {
@@ -324,29 +367,38 @@ export function UsersPage() {
             {presidencyReady && presidency.data?.president?.id === user.id && <PresidentBadge name={user.name} />}
             {user.administrator && <span className="tag">{t('accounts.users.administrator')}</span>}</div><small>{user.email}</small></td>
             <td><PhoneLink phone={user.phone} name={user.name} /></td>
-            <td>{user.dwelling_label === null ? <span className="muted">{t('accounts.users.noDwelling')}</span>
+            <td><span className="mobile-label" aria-hidden="true">{t('accounts.users.columns.dwelling')}</span>
+              {user.dwelling_label === null ? <span className="muted">{t('accounts.users.noDwelling')}</span>
               : <>{user.dwelling_label}{coefficientEnabled && <small className="nowrap">{coefficientPercent(user.coefficient)}</small>}</>}</td>
             <td><span className="tag">{t(`accounts.users.status.${user.status}`)}</span>
               {user.google_linked && <small>{user.has_password ? t('accounts.users.signInMethods.googleAndPassword') : t('accounts.users.signInMethods.google')}</small>}
               {user.status === 'pending' && <>
-              <small>{t(`accounts.users.invitation.${user.invitation_status}`)}</small>
-              {user.invitation_expires_at && <small>{t('accounts.users.expires', { date: connectionTime(user.invitation_expires_at) })}</small>}
+              <small className={user.invitation_status === 'expired' || user.invitation_status === 'failed' ? 'danger' : undefined}>{t(`accounts.users.invitation.${user.invitation_status}`)}</small>
+              {user.invitation_expires_at && <small title={connectionTime(user.invitation_expires_at)}>{t('accounts.users.expires', { date: shortDateTime(user.invitation_expires_at) })}</small>}
             </>}</td>
-            <td>{user.last_login_at ? <time dateTime={user.last_login_at}>{connectionTime(user.last_login_at)}</time> : t('common.never')}</td>
+            <td><span className="mobile-label" aria-hidden="true">{t('accounts.users.columns.lastSignIn')}</span>
+              {user.last_login_at ? <time dateTime={user.last_login_at} title={connectionTime(user.last_login_at)}>{shortDateTime(user.last_login_at)}</time> : t('common.never')}</td>
             <td><div className="user-actions"><button className="secondary" disabled={action.busy || !presidencyReady} aria-label={t('accounts.users.editLabel', { email: user.email })} onClick={() => setEditing(user)}>{t('common.edit')}</button>
-              {user.status === 'pending' && <button className="secondary" disabled={action.busy} aria-label={t('accounts.users.resendLabel', { email: user.email })} onClick={() => void action.run(async () => {
+              {user.status === 'pending' && <button id={`resend-${user.id}`} className={user.invitation_status === 'expired' || user.invitation_status === 'failed' ? 'resend-needed' : 'secondary'}
+                disabled={action.busy} aria-label={t('accounts.users.resendLabel', { email: user.email })} onClick={() => void action.run(async () => {
                 await management(`/admin/users/${user.id}/invite`, 'POST', { version: user.version })
               }, t('accounts.users.resent'))}>{t('accounts.users.resend')}</button>}
               {/* Nobody deactivates or deletes their own account. */}
-              {user.id !== ownId && <>
-                <button className="quiet" disabled={action.busy || !presidencyReady} aria-label={user.status === 'disabled' ? t('accounts.users.reactivateLabel', { email: user.email }) : t('accounts.users.deactivateLabel', { email: user.email })} onClick={() => setStatusUser(user)}>{user.status === 'disabled' ? t('accounts.users.reactivate') : t('accounts.users.deactivate')}</button>
-                <button className="quiet danger" disabled={action.busy || !presidencyReady} aria-label={t('accounts.users.deleteLabel', { email: user.email })} onClick={() => setDeletingUser(user)}>{t('common.delete')}</button>
-              </>}
+              {user.id !== ownId && <MoreActions title={t('accounts.users.more')} label={t('accounts.users.moreLabel', { email: user.email })} showTitle
+                disabled={action.busy || !presidencyReady} options={[
+                  { id: 'status', label: user.status === 'disabled' ? t('accounts.users.reactivate') : t('accounts.users.deactivate'),
+                    accessibleLabel: user.status === 'disabled' ? t('accounts.users.reactivateLabel', { email: user.email }) : t('accounts.users.deactivateLabel', { email: user.email }),
+                    run: () => setStatusUser(user) },
+                  { id: 'delete', label: t('common.delete'), accessibleLabel: t('accounts.users.deleteLabel', { email: user.email }),
+                    run: () => setDeletingUser(user), danger: true },
+                ]} />}
             </div></td>
           </tr>)}</tbody></table></div>}
     </section>}
-    {editing !== undefined && dwellings.data && <UserForm value={editing} dwellings={dwellings.data} coefficientEnabled={coefficientEnabled} close={() => setEditing(undefined)} isPresident={!!editing && presidency.data?.president?.id === editing.id} own={!!editing && editing.id === ownId} />}
-    {statusUser && <StatusConfirmation user={statusUser} close={() => setStatusUser(null)} isPresident={presidency.data?.president?.id === statusUser.id} />}
+    {editing !== undefined && dwellings.data && <UserForm value={editing} dwellings={dwellings.data} coefficientEnabled={coefficientEnabled} close={() => setEditing(undefined)}
+      isPresident={!!editing && presidency.data?.president?.id === editing.id} own={!!editing && editing.id === ownId}
+      reveal={revealInvitation} saved={() => { setEditing(undefined); feedback.show(t('accounts.users.saved')) }} />}
+    {statusUser && <StatusConfirmation user={statusUser} close={() => setStatusUser(null)} isPresident={presidency.data?.president?.id === statusUser.id} reveal={revealInvitation} />}
     {deletingUser && <DeleteUserConfirmation user={deletingUser} close={() => setDeletingUser(null)} action={action} restoreFocusRef={inviteButton} isPresident={presidency.data?.president?.id === deletingUser.id} />}
     {changingPresidency && query.data && <PresidencyForm value={changingPresidency} users={query.data} action={presidencyAction} restoreFocusRef={presidencyButton} close={() => setChangingPresidency(null)} />}
   </>

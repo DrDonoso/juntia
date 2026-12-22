@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import type { AIRequest, ConfirmIn, PreviewOut } from '../src/api/schema.gen'
 
-async function mockImport(page: Page, { count = 62, initialAccount = false, failBatch = 0, holdFirstBatch = false, holdBatch = 0 } = {}) {
+async function mockImport(page: Page, { count = 62, initialAccount = false, failBatch = 0, holdFirstBatch = false, holdBatch = 0, ambiguous = false } = {}) {
   const state = {
     aiRequests: [] as AIRequest[],
     confirmation: null as ConfirmIn | null,
@@ -19,7 +19,8 @@ async function mockImport(page: Page, { count = 62, initialAccount = false, fail
     rows: Array.from({ length: count }, (_, ordinal) => ({
       ordinal, page: 1, booking_date: '2026-10-02', value_date: '2026-10-02',
       description: `Synthetic transaction ${ordinal}`, amount: '-10.00',
-      balance_after: String(1000 + ordinal * 10), status: 'new', candidates: [],
+      balance_after: String(1000 + ordinal * 10), status: ambiguous && ordinal === 60 ? 'review' : 'new',
+      candidates: ambiguous && ordinal === 60 ? [42] : [],
       category_id: null, merchant: '', tags: [], classification_source: 'unclassified',
       matched_rule: null, skip_ai: false, ai_reviewed: false,
     })),
@@ -40,6 +41,7 @@ async function mockImport(page: Page, { count = 62, initialAccount = false, fail
     if (path === '/catalog/categories') return json([{ id: 1, name: 'Cleaning', color: '#08735a' }, { id: 2, name: 'Maintenance', color: '#21639f' }])
     if (path === '/catalog/tags') return json([{ id: 1, name: 'Recurring', color: '#64748b' }])
     if (path === '/admin/imports/preview') return json(preview)
+    if (path === '/transactions/42') return json({ ...preview.rows[60], id: 42, description: 'Original utility bill', version: 1 })
     if (path === `/admin/imports/${preview.id}`) return json(preview)
     if (path === `/admin/imports/${preview.id}/account`) {
       state.accountConfirmed = true
@@ -84,6 +86,34 @@ async function choosePdf(page: Page) {
   })
   return page.getByRole('dialog', { name: 'Review import', exact: true })
 }
+
+test('the drop area rejects multiple statements and accepts one PDF for review without committing it', async ({ page }) => {
+  const mocked = await mockImport(page, { count: 1, initialAccount: true })
+  await page.goto('/admin')
+  const zone = page.locator('.file-picker')
+  const drop = (count: number) => zone.evaluate((element, count) => {
+    const dataTransfer = new DataTransfer()
+    for (let n = 0; n < count; n++) dataTransfer.items.add(new File(['%PDF-synthetic'], `statement-${n}.pdf`, { type: 'application/pdf' }))
+    element.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }))
+  }, count)
+  await drop(2)
+  await expect(page.getByRole('alert')).toContainText('Select one non-empty PDF statement')
+  await expect(page.getByRole('button', { name: 'Choose another file' })).toBeEnabled()
+  await drop(1)
+  await expect(page.getByRole('dialog', { name: 'Review import' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Confirm detected account' })).toBeDisabled()
+  expect(mocked.state.confirmation).toBeNull()
+})
+
+test('a temporary upload failure retries the chosen statement instead of asking for a replacement', async ({ page }) => {
+  const { state } = await mockImport(page, { initialAccount: true, count: 1 })
+  await page.route('**/api/admin/imports/preview', route => route.fulfill({ status: 503, json: { code: 'internal_error' } }), { times: 1 })
+  const review = await choosePdf(page)
+  await expect(review.getByRole('alert')).toBeVisible()
+  await review.getByRole('button', { name: 'Try again' }).click()
+  await expect(review.getByRole('button', { name: 'Confirm detected account' })).toBeDisabled()
+  expect(state.confirmation).toBeNull()
+})
 
 test('automatic suggestions cover all batches inside an accessible review modal', async ({ page }) => {
   const mocked = await mockImport(page, { holdFirstBatch: true })
@@ -141,6 +171,27 @@ test('automatic suggestions cover all batches inside an accessible review modal'
     category_id: 2, merchant: 'Manual correction', tags: [1], new_tags: [{ name: 'fam', color: '#2bccb4' }],
   })
   expect(mocked.state.unexpected).toEqual([])
+})
+
+test('review goes straight to page three and confirms all the rows after resolving the last match', async ({ page }) => {
+  const { state } = await mockImport(page, { ambiguous: true })
+  const review = await choosePdf(page)
+  const save = review.getByRole('button', { name: 'Confirm and save the import' })
+  await expect(save).toBeDisabled()
+  await review.getByRole('button', { name: 'Next unresolved match' }).click()
+  await expect(review.getByText('Page 3 of 3')).toBeVisible()
+  const select = review.getByLabel('Resolve match')
+  await expect(select).toBeFocused()
+  await expect(review.getByText('#42 · 02/10/2026 · Original utility bill · -€10.00')).toBeVisible()
+  await review.getByLabel('Only unresolved').check()
+  await expect(review.locator('tbody tr')).toHaveCount(1)
+  await select.selectOption('existing:42')
+  await expect(save).toBeEnabled()
+  await save.click()
+  await expect(review).toBeHidden()
+  expect(state.confirmation?.decisions).toHaveLength(62)
+  expect(state.confirmation?.decisions?.[60].existing_id).toBe(42)
+  expect(state.unexpected).toEqual([])
 })
 
 test('the first IBAN must be confirmed before automatic AI starts', async ({ page }) => {

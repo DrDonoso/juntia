@@ -67,6 +67,8 @@ export const contacts: Messages<typeof source> = {
     title: 'Acciones',
   },
   form: {
+    channels: 'Correo o teléfono: indica al menos uno.',
+    saved: 'Contacto guardado: {name}.',
     newTitle: 'Nuevo contacto',
     editTitle: 'Editar contacto',
     loadingTags: 'Cargando etiquetas…',

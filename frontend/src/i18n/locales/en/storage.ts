@@ -117,6 +117,7 @@ export const storage = {
     meter: 'Documents quota used',
     current: 'Current files',
     previous: 'Earlier versions',
+    recoverable: 'Up to {size} can be freed by reviewing earlier versions and deleted documents. Nothing is deleted automatically.',
     deleted: 'Deleted, not purged',
     administrator: 'Uploaded by the technical administrator',
     uploads: 'Uploads in progress',

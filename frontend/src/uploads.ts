@@ -3,6 +3,12 @@ import { ApiError, api, cache } from './api/client'
 import type { ActionAttachmentOut, DocumentLimitsOut, DocumentOut } from './api/schema.gen'
 import { extensionOf, localProblem, uploadDocument, type LocalProblem, type UploadTarget } from './document-upload'
 
+export const PDF_BYTES = 20 * 1024 * 1024
+
+export function pdfProblem(file: File) {
+  return !/\.pdf$/i.test(file.name) || file.size === 0 ? 'invalid' : file.size > PDF_BYTES ? 'tooLarge' : null
+}
+
 export function createUploadId(): string {
   // Unlike randomUUID, getRandomValues also works on the app's HTTP development origins.
   const bytes = crypto.getRandomValues(new Uint8Array(16))
@@ -13,7 +19,7 @@ export function createUploadId(): string {
 }
 
 type Job =
-  | { kind: 'document'; target: UploadTarget; chunkBytes: number; problem?: LocalProblem; limitBytes: number }
+  | { kind: 'document'; target: UploadTarget; limits: DocumentLimitsOut; problem?: LocalProblem; limitBytes: number }
   | { kind: 'attachment'; actionId: number }
 
 export type UploadEntry = {
@@ -41,8 +47,12 @@ export function canRetry(entry: UploadEntry) {
   if (entry.state !== 'failed') return false
   if (entry.job.kind === 'document' && entry.job.problem) return false
   const { error } = entry
+  return retryableUpload(error) || error instanceof ApiError &&
+    (error.code === 'document_upload_incomplete' || error.code === 'document_upload_offset')
+}
+
+export function retryableUpload(error: unknown) {
   return !(error instanceof ApiError) || error.status >= 500 || error.status === 408 || error.status === 429
-    || error.code === 'document_upload_incomplete' || error.code === 'document_upload_offset'
 }
 
 function publish(next: UploadEntry[]) {
@@ -83,7 +93,7 @@ async function work(actionId: number | null) {
       let sent = entry.sent
       const phase = () => sent >= file.size ? 'checking' : 'uploading'
       const result = await uploadDocument({
-        file, uploadId: id, target: job.target, chunkBytes: job.chunkBytes, signal,
+        file, uploadId: id, target: job.target, chunkBytes: job.limits.chunk_bytes, signal,
         progress: bytes => {
           if (signal.aborted) return
           sent = bytes
@@ -141,7 +151,7 @@ function add(files: File[], destination: string, jobFor: (file: File) => Job) {
 export const uploads = {
   add(files: File[], target: UploadTarget, destination: string, limits: DocumentLimitsOut) {
     add(files, destination, file => ({
-      kind: 'document', target, chunkBytes: limits.chunk_bytes, problem: localProblem(file, limits),
+      kind: 'document', target, limits, problem: localProblem(file, limits),
       limitBytes: limits.video_extensions.includes(extensionOf(file.name)) ? limits.max_video_bytes : limits.max_file_bytes,
     }))
   },

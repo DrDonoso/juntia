@@ -301,7 +301,7 @@ describe('shell', () => {
     expect(document.documentElement.lang).toBe('es')
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('es')
     expectNavigation('Navegación principal', {
-      Gastos: ['Resumen', 'Movimientos'], 'Gestión': ['Actuaciones', 'Eventos'], 'Información': ['Vecinos', 'Contactos'],
+      Finanzas: ['Resumen', 'Movimientos'], 'Gestión': ['Actuaciones', 'Eventos'], Comunidad: ['Vecinos', 'Contactos'],
     })
     expect(screen.getByRole('button', { name: 'Ocultar importes' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Modo oscuro' })).toBeInTheDocument()
@@ -324,7 +324,7 @@ describe('shell', () => {
     renderShell(true)
     await user.click(screen.getByRole('button', { name: /^User menu, / }))
     expect(menuLinks()).toEqual(['Administration', 'My profile'])
-    await user.click(screen.getByRole('link', { name: 'Administration' }))
+    await user.click(within(screen.getByRole('navigation', { name: 'User options' })).getByRole('link', { name: 'Administration' }))
     expect(screen.getByText('Import page')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^User menu, / })).toHaveAttribute('aria-expanded', 'false')
     await user.click(screen.getByRole('button', { name: /^User menu, / }))
@@ -337,7 +337,7 @@ describe('shell', () => {
     browser('es-ES', 'en')
     resetLanguage()
     renderShell()
-    expectNavigation('Navegación principal', { Gastos: ['Resumen', 'Movimientos'] })
+    expectNavigation('Navegación principal', { Finanzas: ['Resumen', 'Movimientos'] })
     expect(screen.getByRole('link', { name: 'Saltar al contenido' })).toHaveAttribute('href', '#content')
   })
 })

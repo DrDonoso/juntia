@@ -27,7 +27,9 @@ export const finance: Messages<typeof source> = {
     balanceConflict: 'Hay saldos distintos para la última fecha; revisa los extractos antes de dar uno por definitivo.',
     monthly: {
       title: 'Evolución mensual',
-      subtitle: 'Ingresos y gastos',
+      left: 'Ingresos (izquierda)',
+      right: 'Gastos (derecha)',
+      breakdown: 'Desglose mensual',
       caption: 'Datos de evolución mensual',
       month: 'Mes',
       income: 'Ingresos',
@@ -108,7 +110,9 @@ export const finance: Messages<typeof source> = {
         one: 'Se conservará {count} respaldado por otros extractos.',
         other: 'Se conservarán {count} respaldados por otros extractos.',
       },
-      question: '¿Continuar?',
+      title: '¿Eliminar la importación «{name}»?',
+      effect: 'Se borrarán el PDF original y los movimientos afectados para toda la comunidad. No se puede deshacer.',
+      deleted: 'Importación eliminada: {name}.',
     },
   },
 }

@@ -7,7 +7,7 @@ import { ContactTagPicker, Tags, appendContactTag, type ContactTagChoice } from 
 import { useI18n } from './i18n'
 import { Icon } from './icons'
 import type { ContactEventOut, ContactHistoryPage, ContactOut, ContactPage, ContactSnapshot, ContactTagIn, ContactTagOut } from './api/schema.gen'
-import { EmailContact, Modal, Notice, Pagination, PhoneField, PhoneLink, RequiredMark, authorName, connectionTime, focusFormField, hasControlCharacters, phoneValidationMessage, useAction, useDraftGuard } from './shared'
+import { EmailContact, Modal, Notice, Pagination, PhoneField, PhoneLink, RequiredMark, authorName, connectionTime, focusFormField, hasControlCharacters, phoneValidationMessage, useAction, useDraftGuard, useFeedback } from './shared'
 
 export { tagTextColor } from './contact-tags'
 const sortFields = {
@@ -111,7 +111,7 @@ function LinkedContact({ raw, close }: { raw: string; close: () => void }) {
   </Modal>
 }
 
-function ContactForm({ value, close }: { value: ContactOut | null; close: () => void }) {
+function ContactForm({ value, close, saved }: { value: ContactOut | null; close: () => void; saved: (name: string) => void }) {
   const { t } = useI18n()
   const [base, setBase] = useState(value), [draft, setDraft] = useState(() => draftFor(value))
   const [current, setCurrent] = useState<ContactOut | null>(null)
@@ -122,6 +122,7 @@ function ContactForm({ value, close }: { value: ContactOut | null; close: () => 
   const tags = useTags(), action = useAction(['contacts'])
   const available = tags.data || value?.tags || []
   const formId = useId()
+  const channelError = errors.email && errors.email === errors.phone ? errors.email : null
   const stale = isStale(action.failure)
   function text(field: 'name' | 'company' | 'email' | 'phone' | 'notes', value: string) {
     const next = { ...draft, [field]: value }
@@ -163,7 +164,7 @@ function ContactForm({ value, close }: { value: ContactOut | null; close: () => 
         }
         try {
           await api(base ? `/contacts/${base.id}` : '/contacts', base ? 'PATCH' : 'POST', body)
-          close()
+          saved(candidate.name.trim())
         } catch (cause) {
           const invalid = responseErrors(cause)
           setErrors(invalid)
@@ -180,11 +181,16 @@ function ContactForm({ value, close }: { value: ContactOut | null; close: () => 
         <div className="form-field"><label htmlFor={`${formId}-company`}>{t('contacts.fields.company')}</label>
           <input id={`${formId}-company`} name="company" maxLength={150} value={draft.company} disabled={action.busy} aria-invalid={!!errors.company || undefined} aria-describedby={errors.company ? `${formId}-company-error` : undefined} onChange={event => text('company', event.target.value)} />
           {errors.company && <Notice id={`${formId}-company-error`} error>{errors.company}</Notice>}</div>
-        <div className="form-field"><label htmlFor={`${formId}-email`}><span>{t('contacts.fields.emailAddress')} {!draft.phone.trim() && <RequiredMark />}</span></label>
-          <input id={`${formId}-email`} name="email" type="email" autoComplete="off" maxLength={254} value={draft.email} required={!draft.phone.trim()} disabled={action.busy} aria-invalid={!!errors.email || undefined} aria-describedby={errors.email ? `${formId}-email-error` : undefined} onChange={event => text('email', event.target.value)} />
-          {errors.email && <Notice id={`${formId}-email-error`} error>{errors.email}</Notice>}</div>
-        <PhoneField name="phone" value={draft.phone} change={value => text('phone', value)} disabled={action.busy} autoComplete="off" showHint={false} required={!draft.email.trim()} error={errors.phone} />
       </div>
+      <fieldset className="contact-channels"><legend>{t('contacts.form.channels')}</legend><div className="form-grid">
+        <div className="form-field"><label htmlFor={`${formId}-email`}>{t('contacts.fields.emailAddress')}</label>
+          <input id={`${formId}-email`} name="email" type="email" autoComplete="off" maxLength={254} value={draft.email} disabled={action.busy} aria-invalid={!!errors.email || undefined} aria-describedby={errors.email ? `${formId}-email-error` : undefined} onChange={event => text('email', event.target.value)} />
+          {errors.email && !channelError && <Notice id={`${formId}-email-error`} error>{errors.email}</Notice>}</div>
+        <PhoneField name="phone" value={draft.phone} change={value => text('phone', value)} disabled={action.busy} autoComplete="off" showHint={false}
+          error={errors.phone} sharedErrorId={channelError ? `${formId}-email-error` : undefined} />
+      </div>
+        {channelError && <Notice id={`${formId}-email-error`} error>{channelError}</Notice>}
+      </fieldset>
       {tags.isPending && <Notice>{t('contacts.form.loadingTags')}</Notice>}
       {tags.error && <Notice error>{errorMessage(tags.error)}</Notice>}
       <ContactTagPicker selected={draft.tags} available={available} input={tagInput}
@@ -294,6 +300,7 @@ function ContactHistory({ contact, close }: { contact: ContactOut; close: () => 
 
 export function ContactsPage({ deleted = false }: { deleted?: boolean }) {
   const { t } = useI18n()
+  const feedback = useFeedback()
   const [params, setParams] = useSearchParams()
   const q = params.get('q') || '', rawSort = params.get('sort') || 'name'
   const sort: Sort = isSort(rawSort) ? rawSort : 'name'
@@ -343,6 +350,7 @@ export function ContactsPage({ deleted = false }: { deleted?: boolean }) {
     <div className="filters">
       <label>{t('contacts.search.label')}<input type="search" maxLength={200} placeholder={t('contacts.search.placeholder')} value={q} onChange={event => filter({ q: event.target.value })} /></label>
     </div>
+    {feedback.notice}
     {query.isPending && <Notice>{t('contacts.loading')}</Notice>}
     {query.error && <Notice error>{errorMessage(query.error)}</Notice>}
     {query.data && <section aria-label={t('contacts.list')} aria-busy={query.isFetching}>
@@ -366,7 +374,9 @@ export function ContactsPage({ deleted = false }: { deleted?: boolean }) {
       </>}
       <Pagination page={page} pages={query.data.pages} change={page => filter({ page: String(page) })} busy={query.isFetching} label={t('contacts.pagination')} />
     </section>}
-    {editor && <ContactForm value={editor.value} close={() => setEditor(null)} />}
+    {editor && <ContactForm value={editor.value} close={() => setEditor(null)} saved={name => {
+      setEditor(null); feedback.show(t('contacts.form.saved', { name }))
+    }} />}
     {deleting && <DeleteContact value={deleting} close={() => setDeleting(null)} restoreFocusRef={createButton} />}
     {history && <ContactHistory contact={history} close={() => setHistory(null)} />}
     {details && <ContactDetails value={details} close={() => setDetails(null)} />}

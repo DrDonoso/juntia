@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { api, errorMessage } from './api/client'
 import type { FileHit, SearchExcerpt, SearchOut } from './api/schema.gen'
 import { eventRange, useEventConfig } from './event-time'
@@ -20,7 +20,7 @@ const MAX_WORDS = 10
 const DELAY = 250
 
 const KIND_ICONS: Record<Exclude<SearchHit['kind'], 'file'>, IconName> = {
-  action: 'check', event: 'calendar', folder: 'folder', neighbor: 'user', contact: 'mail', transaction: 'receipt',
+  action: 'wrench', event: 'calendar', folder: 'folder', neighbor: 'building', contact: 'addressBook', transaction: 'transfers',
 }
 const FILE_ICONS: Record<FileHit['document_kind'], IconName> = {
   pdf: 'file-text', image: 'image', video: 'video', document: 'file-text', spreadsheet: 'table', presentation: 'presentation', text: 'file',
@@ -97,7 +97,7 @@ export function hitPath(hit: SearchHit): string {
     case 'file': return `${hit.folder_id === null ? '/documents' : `/documents/folders/${hit.folder_id}`}?file=${hit.id}`
     case 'neighbor': return `/neighbors?neighbor=${hit.id}`
     case 'contact': return `/contacts?contact=${hit.id}`
-    case 'transaction': return `/transactions?${new URLSearchParams({ q: hit.title, start: hit.booking_date, end: hit.booking_date })}`
+    case 'transaction': return `/transactions?transaction=${hit.id}`
   }
 }
 
@@ -163,7 +163,8 @@ export function HitContent({ hit, words, zone }: { hit: SearchHit; words: readon
 function SearchOption({ hit, id, active, words, zone, choose }: {
   hit: SearchHit; id: string; active: boolean; words: readonly string[]; zone: string | undefined; choose: () => void
 }) {
-  return <Link to={hitPath(hit)} id={id} role="option" aria-selected={active} tabIndex={-1} data-active={active || undefined}
+  return <Link to={hitPath(hit)} state={hit.kind === 'transaction' ? { fromSearch: true } : undefined}
+    id={id} role="option" aria-selected={active} tabIndex={-1} data-active={active || undefined}
     className="search-hit" onClick={event => { if (plainClick(event)) choose() }}>
     <HitContent hit={hit} words={words} zone={zone} />
   </Link>
@@ -181,16 +182,24 @@ function SearchBox({ compact, hideAmounts, input, done }: {
   const navigate = useNavigate()
   const id = useId(), listId = `${id}-results`
   const optionId = (index: number) => `${id}-option-${index}`
-  const [text, setText] = useState('')
+  const location = useLocation()
+  const queryText = location.pathname === '/search' ? new URLSearchParams(location.search).get('q') ?? '' : ''
+  const [text, setText] = useState(queryText)
   const [request, setRequest] = useState('')
   const [focused, setFocused] = useState(false)
   // Escape hides the results until the text changes or the arrows bring them back.
   const [dismissed, setDismissed] = useState(false)
   const [active, setActive] = useState({ q: '', index: -1 })
   useEffect(() => {
+    setText(queryText)
+    setActive({ q: '', index: -1 })
+    setDismissed(false)
+  }, [queryText, location.key])
+  useEffect(() => {
+    if (!focused && !compact) return
     const timer = setTimeout(() => setRequest(text.trim()), DELAY)
     return () => clearTimeout(timer)
-  }, [text])
+  }, [text, focused, compact])
   const query = useQuery({
     queryKey: ['search', request],
     queryFn: async ({ signal }): Promise<Results> => ({
@@ -215,10 +224,6 @@ function SearchBox({ compact, hideAmounts, input, done }: {
     setText(''); setRequest(''); setDismissed(false); setActive({ q: '', index: -1 })
     done()
   }
-  function open(path: string) {
-    navigate(path)
-    finish()
-  }
   function keyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return
     if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && results?.items.length && searchable(typed)) {
@@ -235,7 +240,8 @@ function SearchBox({ compact, hideAmounts, input, done }: {
       const hit = items[activeIndex]
       if (!hit && !searchable(typed)) return
       event.preventDefault()
-      open(hit ? hitPath(hit) : resultsPath(typed))
+      navigate(hit ? hitPath(hit) : resultsPath(typed), { state: hit?.kind === 'transaction' ? { fromSearch: true } : undefined })
+      finish()
     } else if (event.key === 'Escape' && !compact && (expanded || text)) {
       event.preventDefault()
       if (expanded) setDismissed(true); else setText('')
@@ -253,6 +259,7 @@ function SearchBox({ compact, hideAmounts, input, done }: {
         aria-activedescendant={activeIndex >= 0 ? optionId(activeIndex) : undefined}
         aria-keyshortcuts={compact ? undefined : '/ Control+K Meta+K'}
         onChange={event => { setText(event.target.value); setDismissed(false); setActive({ q: '', index: -1 }) }} onKeyDown={keyDown} />
+      {!compact && !text && <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl+K'}</kbd>}
     </div>
     <span className="sr-only" role="status">{counted}</span>
     {/* Keeping the focus in the box keeps the results open while one is clicked. */}

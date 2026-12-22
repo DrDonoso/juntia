@@ -147,6 +147,14 @@ test('date-grouped cards show only the hours for the same community day', () => 
   expect(eventRange({ ...allDay, ends_on: '2030-05-13' }, 'Europe/Madrid', true)).toBe('10/05/2030 – 12/05/2030 · All day')
 })
 
+test('the agenda names today and tomorrow in the community time zone, even before midnight UTC', () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2030-05-09T22:30:00Z'))
+  mount(<EventCards zone="Europe/Madrid" items={[occurrence, { ...occurrence, day: '2030-05-11' }]} />)
+  expect(screen.getByText('Today').querySelector('time')).toHaveAttribute('datetime', '2030-05-10')
+  expect(screen.getByText('Tomorrow').querySelector('time')).toHaveAttribute('datetime', '2030-05-11')
+})
+
 test('multi-day events have one full card and compact continuations linking to the same event', () => {
   const value = { ...item, all_day: true, starts_at: null, ends_at: null, starts_on: '2030-05-10', ends_on: '2030-05-13' }
   mount(<EventCards zone="Europe/Madrid" items={[
@@ -336,6 +344,20 @@ test('events open in a dialog over the agenda and closing returns to the same fi
   expect(fetcher).toHaveBeenCalledOnce()
 })
 
+test('typing replaces the agenda query: Back closes the detail, then leaves the filtered agenda', async () => {
+  const user = userEvent.setup()
+  cache.setQueryData(['events', 'item', item.id], item)
+  vi.stubGlobal('fetch', vi.fn<Fetcher>(async () => response({ items: [occurrence], total: 1, page: 1, pages: 1 })))
+  mount(<><EventsPage /><LocationProbe /><HistoryControls /></>, ['/contacts', '/events'])
+  await user.type(screen.getByLabelText('Search by title'), 'lift')
+  await user.click(await screen.findByRole('link', { name: item.title }))
+  await screen.findByRole('dialog', { name: item.title })
+  await user.click(screen.getByRole('button', { name: 'Back' }))
+  expect(screen.getByTestId('location')).toHaveTextContent(/^\/events\?q=lift$/)
+  await user.click(screen.getByRole('button', { name: 'Back' }))
+  expect(screen.getByTestId('location')).toHaveTextContent(/^\/contacts$/)
+})
+
 test('the event dialog follows browser history and can be closed again after Forward', async () => {
   const user = userEvent.setup()
   cache.setQueryData(['events', 'item', item.id], item)
@@ -478,7 +500,7 @@ test('creating a single all-day event needs only its first day and sends the exc
   const fetcher = vi.fn<Fetcher>(async () => response({ ...item, all_day: true, starts_at: null, ends_at: null, starts_on: '2030-05-10', ends_on: '2030-05-11' }, 201))
   vi.stubGlobal('fetch', fetcher)
   mount(<EventEditor value={null} timezone="Europe/Madrid" close={vi.fn()} saved={saved} />)
-  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Residents meeting' } })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Residents meeting' } })
   fireEvent.click(screen.getByLabelText('All day'))
   const start = screen.getByRole('group', { name: 'First day' })
   for (const [type, value] of [['day', '10'], ['month', '05'], ['year', '2030']]) {
@@ -505,7 +527,7 @@ test('editing while Actions is disabled hides and preserves the association by o
   expect(screen.queryByText(item.action!.title)).toBeNull()
   expect(screen.queryByRole('combobox', { name: 'Linked action (optional)' })).toBeNull()
   expect(screen.getByText('Actions are not available. Saving keeps any existing link unchanged.')).toBeVisible()
-  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'New title' } })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'New title' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save event' }))
   await waitFor(() => expect(saved).toHaveBeenCalled())
   const body = JSON.parse((fetcher.mock.calls[0][1] as RequestInit).body as string)
@@ -527,12 +549,12 @@ test('a stale edit keeps the draft and requires explicitly reviewing the current
   vi.stubGlobal('fetch', fetcher)
   const saved = vi.fn()
   mount(<EventEditor value={item} timezone="Europe/Madrid" close={vi.fn()} saved={saved} />)
-  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'My draft' } })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'My draft' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save event' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Check the current version' }))
   expect(screen.getByRole('button', { name: 'Save event' })).toBeDisabled()
   fireEvent.click(await screen.findByRole('button', { name: 'Update the base and keep my draft' }))
-  expect(screen.getByLabelText('Title')).toHaveValue('My draft')
+  expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('My draft')
   expect(screen.getByLabelText('Description')).toHaveValue('Remote description')
   fireEvent.click(screen.getByRole('button', { name: 'Save event' }))
   await waitFor(() => expect(saved).toHaveBeenCalled())

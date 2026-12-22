@@ -49,7 +49,7 @@ function EventList() {
       if (value) next.set(key, value); else next.delete(key)
       if (key !== 'page') next.delete('page')
       return next
-    })
+    }, { replace: key === 'q' })
   }
   return <>
     <div className="page-heading"><div><p className="eyebrow">{t('events.agenda.eyebrow')}</p><h1>{t('events.agenda.title')}</h1></div>
@@ -352,7 +352,7 @@ function LinkedEvents({ action }: { action: EventActionOut }) {
   return <>
     <section className="card event-linked" aria-labelledby="action-events-heading">
       <header>
-        <h2 id="action-events-heading">{t('events.linked.title')}</h2>
+        <h2 id="action-events-heading" tabIndex={-1}>{t('events.linked.title')}</h2>
         <button type="button" className="icon-button" title={t('events.linked.create')} aria-label={t('events.linked.create')}
           disabled={!config.data || !!config.error} onClick={() => setCreating(true)}><Icon name="plus" /></button>
       </header>

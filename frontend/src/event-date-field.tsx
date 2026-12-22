@@ -7,6 +7,7 @@ import {
 } from 'react-aria-components'
 import { useI18n } from './i18n'
 import { Icon } from './icons'
+import { RequiredMark } from './shared'
 
 export function focusEventDateField(form: HTMLFormElement, name: string, preferTime: boolean): boolean {
   const field = Array.from(form.querySelectorAll<HTMLElement>('[data-event-date-field]'))
@@ -20,9 +21,9 @@ export function focusEventDateField(form: HTMLFormElement, name: string, preferT
 // Segments, weekdays and month names follow the active language through the nearest React Aria
 // I18nProvider (I18nRoot at the app root): day/month/year, 24-hour times and Monday-first weeks in
 // both supported locales.
-export function EventDateField({ name, label, timeLabel = label, value, change, today, withTime = false, min, disabled = false, error, errorId }: {
+export function EventDateField({ name, label, timeLabel = label, value, change, today, withTime = false, min, disabled = false, error, errorId, optional = false }: {
   name: string; label: string; timeLabel?: string; value: string; change: (value: string) => void; today: string
-  withTime?: boolean; min?: string; disabled?: boolean; error?: string; errorId?: string
+  withTime?: boolean; min?: string; disabled?: boolean; error?: string; errorId?: string; optional?: boolean
 }) {
   const { t } = useI18n()
   const ref = useRef<HTMLDivElement>(null)
@@ -35,7 +36,7 @@ export function EventDateField({ name, label, timeLabel = label, value, change, 
     data-event-date-field={name} data-with-time={withTime || undefined} name={name}
     value={date ? parseDate(date) : null} minValue={minDate ? parseDate(minDate) : undefined}
     placeholderValue={parseDate(today)} granularity="day" shouldForceLeadingZeros
-    firstDayOfWeek="mon" isRequired isDisabled={disabled} isInvalid={error ? true : undefined}
+    firstDayOfWeek="mon" isRequired={!optional} isDisabled={disabled} isInvalid={error ? true : undefined}
     aria-describedby={error ? errorId : undefined} validationBehavior="native"
     onChange={next => change(withTime ? `${next?.toString() || ''}T${time}` : next?.toString() || '')}
     onOpenChange={open => {
@@ -55,7 +56,7 @@ export function EventDateField({ name, label, timeLabel = label, value, change, 
       setPlacement(above >= below ? 'top start' : 'bottom start')
       setMaxHeight(Math.max(above, below))
     }}>
-    <Label className="event-date-label">{label}</Label>
+    <Label className="event-date-label">{label}{!optional && <> <RequiredMark /></>}</Label>
     <Group className="event-date-control">
       <DateInput className="event-date-input">
         {segment => <DateSegment segment={segment} data-type={segment.type} className="event-date-segment" />}
@@ -75,6 +76,8 @@ export function EventDateField({ name, label, timeLabel = label, value, change, 
           </FieldError>}
         </TimeField>
       </>}
+      {optional && value && <button type="button" className="quiet icon-button" aria-label={t('common.filters.clearDate', { label })}
+        onClick={() => change('')}><Icon name="close" size={16} /></button>}
       {/* DatePicker appends the field label to its trigger's accessible name. */}
       <Button className="quiet icon-button" aria-label={t('events.dateField.openCalendar')}><Icon name="calendar" size={18} /></Button>
     </Group>

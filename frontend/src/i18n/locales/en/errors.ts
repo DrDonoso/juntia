@@ -24,7 +24,7 @@ export const errors = {
     request_throttled: 'Too many requests. Wait before trying again.',
     session_changed: 'The session has changed. Open the page again.',
     smtp_not_configured: 'Email is not configured. The administrator must set up SMTP on the server.',
-    smtp_failed: 'The account has been saved, but the email could not be confirmed as sent. Close this form and resend the invitation from Users.',
+    smtp_failed: 'The account has been saved, but the email could not be confirmed as sent. You can resend the invitation without creating another account.',
     invalid_account_link: 'The link is not valid, has expired or has already been used. Request a new one.',
     invitation_not_pending: 'Invitations can only be resent to pending, enabled accounts.',
     invitation_superseded: 'The account or the invitation changed while it was being sent. Check its status before resending.',

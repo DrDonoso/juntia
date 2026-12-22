@@ -32,6 +32,8 @@ export const events = {
     pagination: 'events',
   },
   cards: {
+    today: 'Today',
+    tomorrow: 'Tomorrow',
     finished: 'Finished event',
     continues: 'Continues',
     continuesLastDay: 'Continues · Last day',

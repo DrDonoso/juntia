@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import type { ContactOut, ProfileOut, SummaryOut, UserAuthOut } from '../src/api/schema.gen'
+import { enableMobileDarkMode } from './support'
 
 async function mockSession(page: Page, { administrator = false, actions = true, contacts = [] }: {
   administrator?: boolean; actions?: boolean; contacts?: ContactOut[]
@@ -76,16 +77,14 @@ for (const width of [320, 390, 720]) {
     expect(header?.y).toBe(0)
     expect(header?.width).toBe(width)
     const theme = page.getByRole('button', { name: 'Dark mode', exact: true })
-    const themeBox = await theme.boundingBox(), avatarBox = await avatar.boundingBox()
-    expect(avatarBox?.y).toBe(themeBox?.y)
-    expect(avatarBox!.x).toBeGreaterThan(themeBox!.x)
+    await expect(theme).toHaveCount(0)
     await page.getByRole('button', { name: 'Hide amounts', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Show amounts', exact: true })).toHaveAttribute('aria-pressed', 'true')
-    await theme.click()
-    await expect(page.getByRole('button', { name: 'Light mode', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await enableMobileDarkMode(page)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await avatar.click()
     const menu = page.getByRole('navigation', { name: 'User options', exact: true })
+    await expect(menu.getByRole('button', { name: 'Light mode', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(menu.getByRole('link', { name: 'My profile', exact: true })).toBeVisible()
     await expect(menu.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
     await expect(menu.getByRole('combobox', { name: 'Language', exact: true })).toHaveValue('en')
@@ -141,7 +140,7 @@ test('mobile menus support keyboard navigation, light dismissal and mutually exc
   await expect(avatar).toBeFocused()
   await expect(avatar).toHaveAttribute('aria-expanded', 'false')
   await avatar.click()
-  await page.getByRole('button', { name: 'Dark mode', exact: true }).focus()
+  await toggle.focus()
   await expect(avatar).toHaveAttribute('aria-expanded', 'false')
 })
 
@@ -232,6 +231,9 @@ for (const actions of [true, false]) {
     await expect(page.getByRole('heading', { name: 'General', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Navigation menu', exact: true }).click()
     const navigation = page.getByRole('navigation', { name: 'Administration navigation', exact: true })
+    await expect(navigation.getByRole('link', { name: 'Import', exact: true })).toBeHidden()
+    await navigation.locator('summary').filter({ hasText: 'Finances' }).click()
+    await navigation.locator('summary').filter({ hasText: 'Housekeeping' }).click()
     await expect(navigation.getByRole('link')).toHaveCount(15)
     await expect(navigation.getByRole('link', { name: 'Features', exact: true })).toHaveAttribute('href', '/admin/features')
     await expect(navigation.getByRole('link', { name: 'Community labels', exact: true })).toHaveAttribute('href', '/admin/labels')
@@ -246,7 +248,9 @@ for (const actions of [true, false]) {
     await expect(navigation.getByRole('group', { name: 'Management', exact: true })).toHaveCount(0)
     expect(await page.locator('.sidebar').evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true)
     await expect(page.locator('.sidebar-profile')).toHaveCount(0)
-    await page.getByRole('link', { name: 'Community portal' }).click()
+    const portal = page.getByRole('link', { name: 'Community portal' })
+    await expect(portal).toBeInViewport()
+    await portal.click()
     await expect(page).toHaveURL(/\/$/)
     await expect(page.locator('.sidebar')).toBeHidden()
     await page.getByRole('button', { name: 'Navigation menu', exact: true }).click()
@@ -346,7 +350,7 @@ test.describe('touch navigation icons', () => {
       await page.goto(administrator ? '/admin/labels' : '/contacts')
       await expect(page.getByRole('heading', { name: administrator ? 'Community labels' : 'Contacts', exact: true })).toBeVisible()
       for (const theme of ['light', 'dark']) {
-        if (theme === 'dark') await page.getByRole('button', { name: 'Dark mode', exact: true }).click()
+        if (theme === 'dark') await enableMobileDarkMode(page)
         const toggle = page.getByRole('button', { name: 'Navigation menu', exact: true })
         await toggle.click()
         const navigation = page.getByRole('navigation', {
@@ -358,7 +362,9 @@ test.describe('touch navigation icons', () => {
           await expect(icon).toHaveAttribute('viewBox', '0 0 24 24')
           await expect(icon).toHaveAttribute('aria-hidden', 'true')
           await expect(icon).toHaveAttribute('focusable', 'false')
-          await expect(icon).toHaveCSS('stroke', await link.evaluate(element => getComputedStyle(element).color))
+          await expect(icon).toHaveAttribute('stroke', 'currentColor')
+          await expect(icon).toHaveCSS('stroke', await link.getAttribute('aria-current') === 'page'
+            ? 'rgb(91, 228, 187)' : await link.evaluate(element => getComputedStyle(element).color))
           expect(await link.textContent()).not.toMatch(/[\p{Extended_Pictographic}\u2190-\u2bff]/u)
         }
         await expect(navigation.getByRole('link', { name: administrator ? 'Community labels' : 'Contacts', exact: true })).toBeVisible()
@@ -378,7 +384,7 @@ test('the language picker in the user menu switches the interface immediately an
   await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('es')
   const spanish = page.getByRole('navigation', { name: 'Navegación principal', exact: true })
   await expect(spanish.getByRole('link', { name: 'Resumen', exact: true })).toBeVisible()
-  await expect(spanish.getByRole('group', { name: 'Gastos', exact: true })).toBeVisible()
+  await expect(spanish.getByRole('group', { name: 'Finanzas', exact: true })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'es')
   await expect(page.getByRole('combobox', { name: 'Idioma', exact: true })).toHaveValue('es')
   await expect(page.getByRole('button', { name: 'Cerrar sesión', exact: true })).toBeVisible()

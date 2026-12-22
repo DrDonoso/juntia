@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { keepPreviousData, useIsFetching, useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { ApiError, api, cache, errorMessage } from './api/client'
 import type {
   ActionAttachmentOut, CommunityStorageOut, DiskSpaceOut, ResidentStorageOut, StorageOut, StorageUsageOut, StoredAttachmentOut,
@@ -50,8 +50,8 @@ function Breakdown({ usage }: { usage: StorageUsageOut }) {
   const { t } = useI18n()
   return <dl className="storage-breakdown">
     <div><dt>{t('storage.active')}</dt><dd>{byteSize(usage.active_bytes)} · {t('storage.files', { count: usage.active_files })}</dd></div>
-    <div><dt>{t('storage.withdrawn')}</dt><dd>{byteSize(usage.withdrawn_bytes)} · {t('storage.files', { count: usage.withdrawn_files })}</dd></div>
-    <div><dt>{t('storage.images')}</dt><dd>{byteSize(usage.image_bytes)} · {t('storage.imageFiles', { count: usage.image_files })}</dd></div>
+    <div><dt><Link to="/admin/cleanup#withdrawn-pdfs">{t('storage.withdrawn')}</Link></dt><dd>{byteSize(usage.withdrawn_bytes)} · {t('storage.files', { count: usage.withdrawn_files })}</dd></div>
+    <div><dt><Link to="/admin/cleanup#stored-images">{t('storage.images')}</Link></dt><dd>{byteSize(usage.image_bytes)} · {t('storage.imageFiles', { count: usage.image_files })}</dd></div>
   </dl>
 }
 
@@ -232,7 +232,7 @@ function WithdrawnPDFs() {
     void cache.invalidateQueries({ queryKey: ['actions'] })
   }
   const title = t('storage.withdrawnPDFs.title')
-  return <section className="card" aria-labelledby={headingId}>
+  return <section id="withdrawn-pdfs" className="card" aria-labelledby={headingId}>
     <h2 id={headingId} ref={heading} tabIndex={-1}>{title}</h2>
     <label className="storage-search">{t('storage.withdrawnPDFs.search')}<input type="search" maxLength={200} value={search}
       onChange={event => { setSearch(event.target.value); setPage(1) }} /></label>
@@ -328,7 +328,7 @@ function StoredImages() {
     void cache.invalidateQueries({ queryKey: ['admin', 'storage'] })
   }
   const title = t('storage.storedImages.title')
-  return <section className="card" aria-labelledby={headingId}>
+  return <section id="stored-images" className="card" aria-labelledby={headingId}>
     <h2 id={headingId} ref={heading} tabIndex={-1}>{title}</h2>
     <label className="storage-search">{t('storage.storedImages.search')}<input type="search" maxLength={200} value={search}
       onChange={event => { setSearch(event.target.value); setPage(1) }} /></label>
@@ -404,6 +404,20 @@ export function StoragePage() {
 // The files that keep using space until the administrator deletes them permanently.
 export function CleanupPage() {
   const { t } = useI18n()
+  const { key, hash } = useLocation()
+  const fetching = useIsFetching({ queryKey: ['admin', 'storage'] })
+  const visited = useRef<string | null>(null)
+  useEffect(() => {
+    if (fetching || visited.current === key || !['#withdrawn-pdfs', '#stored-images', '#document-versions'].includes(hash)) return
+    // Wait for the lists above the destination to settle. Later searches must not steal focus.
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById(hash.slice(1))
+      target?.scrollIntoView({ block: 'start' })
+      target?.querySelector('h2')?.focus({ preventScroll: true })
+      visited.current = key
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [key, hash, fetching])
   return <>
     <div className="page-heading"><div><p className="eyebrow">{t('storage.eyebrow')}</p><h1>{t('storage.cleanup.title')}</h1>
       <p className="muted">{t('storage.cleanup.description')}</p></div>

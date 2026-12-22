@@ -61,7 +61,10 @@
   /* Hero sheen: top-right burst, layered over --brand-gradient */
   --brand-gradient-sheen: radial-gradient(120% 140% at 88% 8%, rgba(255, 255, 255, 0.16), transparent 58%);
 
-  --bg: #f4f6f9;
+  --bg: #eaf1f8;
+  --rail: #0c3150;
+  --rail-active: #1c4b6c;
+  --rail-accent: #5be4bb;
   --surface: #ffffff;
   --border: #e3e8ef;
   --control-border: #708298;
@@ -247,6 +250,8 @@
 
 /* ─── Design tokens — Dark (explicit) ────────────────────────────── */
 [data-theme="dark"] {
+  --rail: #07111e;
+  --rail-active: #143653;
   --bg: #0c1420;
   --surface: #131d2c;
   --border: #24334a;
@@ -291,6 +296,8 @@
 /* ─── Design tokens — Dark (system preference, only when explicit not set) ─ */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    --rail: #07111e;
+    --rail-active: #143653;
     --bg: #0c1420;
     --surface: #131d2c;
     --border: #24334a;

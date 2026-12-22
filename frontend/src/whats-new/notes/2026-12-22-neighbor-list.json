@@ -1,0 +1,14 @@
+{
+  "kind": "new",
+  "audience": "everyone",
+  "icon": "building",
+  "link": "/neighbors",
+  "en": {
+    "title": "Go straight to a dwelling in Neighbors",
+    "body": "Choose a dwelling to jump to its contact details. If your community has a floor plan, switch to List to see the homes floor by floor."
+  },
+  "es": {
+    "title": "Ve directamente a una vivienda en Vecinos",
+    "body": "Elige una vivienda para ir a sus datos de contacto. Si tu comunidad tiene plano, cambia a Lista para recorrer las viviendas planta por planta."
+  }
+}

@@ -1,5 +1,11 @@
 import { expect, type Page } from '@playwright/test'
 
+export async function enableMobileDarkMode(page: Page) {
+  await page.getByRole('button', { name: 'User menu' }).click()
+  await page.getByRole('navigation', { name: 'User options' }).getByRole('button', { name: 'Dark mode', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+}
+
 /**
  * The administrator account that `scripts/smoke_server.py` creates, without a dwelling. Against another
  * server (`E2E_BASE_URL`), `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD` name one of its administrators.
