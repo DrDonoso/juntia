@@ -22,7 +22,7 @@ lasts until the page is reloaded; a reload starts again from the same scenario. 
   `import.meta.env.VITE_DEMO === '1'` checks, so normal builds contain no demo code; the
   `juntia:without-mock-service-worker` plugin also removes `mockServiceWorker.js` from `dist/`.
 - **Start.** `startDemo()` (`browser.ts`) registers `public/mockServiceWorker.js` with every handler
-  (`onUnhandledRequest: 'bypass'`, quiet) before the first render. Without service workers
+  (`onUnhandledFrame: 'bypass'`, quiet) before the first render. Without service workers
   (insecure origin, some private windows) it shows a translated explanation instead of the app.
 - **Chrome.** `DemoChrome.tsx` adds a persistent banner (`DemoBanner`), a welcome dialog once per
   page load (`DemoWelcome`: "Explore as a neighbor" / "Open administration", which signs in James
@@ -30,9 +30,9 @@ lasts until the page is reloaded; a reload starts again from the same scenario. 
   that was asked for), the credentials on the `/login` sign-in screen, filled in
   (`DemoSignInNotice`: the sample neighbor's, or James Okafor's when signing in returns to the
   administration, `/login?next=/admin…`, where the app sends whoever opens it signed out), and
-  serves plain links to API files through the demo API (`DemoApiLinks`: navigations bypass the
-  service worker; clicks the app handles itself, such as its file viewer, are left alone). The
-  viewer shows PDFs from a copy read through the demo API, since frames bypass the worker too.
+  serves plain links to API files through the demo API (`DemoApiLinks`: navigating away would
+  restart the demo; clicks the app handles itself, such as its file viewer, are left alone). The
+  viewer shows PDFs from a copy read through the demo API.
   Texts live in the `demo` i18n namespace (English and Spanish).
 - **Sessions.** One per browser, like the backend's single `juntia_user` cookie (`core/session.ts`):
   the visitor starts as the sample neighbor, signing in with any account (the administrator's too)
