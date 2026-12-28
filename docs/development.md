@@ -33,7 +33,7 @@ setting up, running Juntia locally and the rules every pull request follows; thi
 | Tool | Version |
 | --- | --- |
 | Python | 3.14 in CI and the image; 3.12 or newer works for development |
-| [uv](https://docs.astral.sh/uv/) | 0.12.19 in CI and the image |
+| [uv](https://docs.astral.sh/uv/) | 0.14.0 in CI and the image |
 | Node.js and npm | Node 26 in CI and the image |
 | PostgreSQL | 18 |
 | Docker with Compose | for the database and the local stack |
