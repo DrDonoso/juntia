@@ -175,7 +175,7 @@ test('the features page follows a language switch and confirms changes in that l
   expect(screen.getByRole('switch', { name: 'Ownership coefficients' })).toHaveTextContent('Enabled')
   expect(screen.getByRole('switch', { name: 'Events' })).toHaveTextContent('Disabled')
   act(() => setLanguage('es'))
-  expect(screen.getByRole('heading', { name: 'Feature flags', level: 1 })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Funciones del portal', level: 1 })).toBeVisible()
   expect(screen.getByRole('switch', { name: 'Eventos' })).toHaveTextContent('Desactivada')
   const coefficient = screen.getByRole('switch', { name: 'Coeficientes de propiedad' })
   expect(coefficient).toHaveTextContent('Activada')

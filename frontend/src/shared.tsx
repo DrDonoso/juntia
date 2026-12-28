@@ -1,23 +1,42 @@
 import { useState, type MouseEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router'
 import { Button, Tooltip, TooltipTrigger } from 'react-aria-components'
 import { api, cache, errorMessage, refreshEventData } from './api/client'
 import type { ActorOut, CatalogOut, FeatureFlagsOut, GeneralSettings } from './api/schema.gen'
 import { PrivateValue } from './privacy'
 import { Icon } from './icons'
-import { dateTimeFormat, numberFormat, t, upperCase, useI18n, type Translate } from './i18n'
+import { dateTimeFormat, formatNumber, numberFormat, t, upperCase, useI18n, type Translate } from './i18n'
 
 // Formatters use the active language; components showing them re-render on a language switch.
 export const money = (value: string | number | null) => value === null ? '—'
   : numberFormat({ style: 'currency', currency: 'EUR' }).format(Number(value))
+const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'] as const
+
+/** Sizes in binary units (1 KiB = 1024 B), like the server's MiB settings, in the active language. */
+export function byteSize(size: number): string {
+  let value = size, unit = 0
+  // Compare the rounded value, so 1,048,575 bytes read "1 MiB" rather than "1,024 KiB".
+  while (unit < BYTE_UNITS.length - 1 && Math.round(Math.abs(value) * 100) / 100 >= 1024) {
+    value /= 1024
+    unit++
+  }
+  return `${formatNumber(value, { maximumFractionDigits: unit === 0 ? 0 : 2 })} ${BYTE_UNITS[unit]}`
+}
+
 // Both supported locales (en-GB, es-ES) write calendar dates day-first: DD/MM/YYYY.
 export const day = (value: string | null) => value ? value.slice(0, 10).split('-').reverse().join('/') : '—'
+export function monthName(value: string | undefined, month: 'short' | 'long' = 'long'): string {
+  if (!value || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return value ?? ''
+  return dateTimeFormat({ month, year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}-01T00:00:00Z`))
+}
 export const coefficientPercent = (value: string | null) => value === null ? t('common.notSet')
   : t('common.percent', { value: numberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value)) })
 export const connectionTime = (value: string | null) => value
   ? dateTimeFormat({ year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short' }).format(new Date(value))
   : t('common.never')
+export const shortDateTime = (value: string) => dateTimeFormat({
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+}).format(new Date(value))
 // What the technical administrator of earlier releases wrote has a fixed label in the server's
 // language, never its login: show that label in the reader's language instead. Accounts, administrators
 // included, keep their names.
@@ -48,20 +67,20 @@ export function phoneValidationMessage(value: string): string {
 export function RequiredMark() {
   return <span className="required-mark" aria-hidden="true">*</span>
 }
-export function PhoneField({ value, change, disabled = false, autoComplete = 'tel', showHint = true, required = false, error, name }: {
+export function PhoneField({ value, change, disabled = false, autoComplete = 'tel', showHint = true, required = false, error, sharedErrorId, name }: {
   value: string; change: (value: string) => void; disabled?: boolean; autoComplete?: 'tel' | 'off'
-  showHint?: boolean; required?: boolean; error?: string; name?: string
+  showHint?: boolean; required?: boolean; error?: string; sharedErrorId?: string; name?: string
 }) {
   const { t } = useI18n()
   const hint = useId()
   return <div className="phone-field">
     <label htmlFor={`${hint}-input`}><span>{t('common.phone.label')} {required && <RequiredMark />}</span></label>
-    <input id={`${hint}-input`} name={name} type="tel" inputMode="tel" autoComplete={autoComplete} maxLength={30} placeholder={t('common.phone.placeholder')} value={value} required={required} aria-invalid={!!error || undefined} aria-describedby={error ? `${hint}-error` : showHint ? hint : undefined} disabled={disabled} onChange={event => {
+    <input id={`${hint}-input`} name={name} type="tel" inputMode="tel" autoComplete={autoComplete} maxLength={30} placeholder={t('common.phone.placeholder')} value={value} required={required} aria-invalid={!!error || undefined} aria-describedby={sharedErrorId ?? (error ? `${hint}-error` : showHint ? hint : undefined)} disabled={disabled} onChange={event => {
       event.currentTarget.setCustomValidity(phoneValidationMessage(event.target.value))
       change(event.target.value)
     }} />
     {showHint && <p id={hint} className="muted">{t('common.phone.hint')}</p>}
-    {error && <Notice id={`${hint}-error`} error>{error}</Notice>}
+    {error && !sharedErrorId && <Notice id={`${hint}-error`} error>{error}</Notice>}
   </div>
 }
 export function PhoneLink({ phone, name }: { phone: string; name: string }) {
@@ -244,10 +263,61 @@ export function useCatalog(kind: 'categories' | 'tags') {
 export function Notice({ children, error = false, id }: { children: ReactNode; error?: boolean; id?: string }) {
   return <p id={id} className={error ? 'notice error' : 'notice'} role={error ? 'alert' : 'status'}>{children}</p>
 }
+
+export function FileDrop({ disabled, select, children }: { disabled: boolean; select: (files: FileList) => void; children: ReactNode }) {
+  const [over, setOver] = useState(false)
+  return <div className="file-picker" data-dragging={over && !disabled || undefined}
+    onDragOver={event => {
+      if (!event.dataTransfer.types.includes('Files')) return
+      event.preventDefault()
+      event.dataTransfer.dropEffect = disabled ? 'none' : 'copy'
+      setOver(true)
+    }}
+    onDragLeave={event => {
+      if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setOver(false)
+    }}
+    onDrop={event => {
+      event.preventDefault()
+      setOver(false)
+      if (!disabled && event.dataTransfer.files.length) select(event.dataTransfer.files)
+    }}>{children}</div>
+}
+
+export function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(() => window.matchMedia?.(query).matches ?? false)
+  useEffect(() => {
+    const media = window.matchMedia?.(query)
+    if (!media) return
+    const update = () => setMatches(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [query])
+  return matches
+}
+
+export function useFeedback() {
+  const [message, setMessage] = useState<{ content: ReactNode } | null>(null)
+  const [focused, setFocused] = useState(false)
+  useEffect(() => {
+    if (!message || focused) return
+    const timer = setTimeout(() => setMessage(null), 5000)
+    return () => clearTimeout(timer)
+  }, [message, focused])
+  function show(content: ReactNode) {
+    setMessage(content ? { content } : null)
+    setFocused(false)
+  }
+  const notice = message && <div className="feedback" role="status" onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
+    <Icon name="check" size={18} />{message.content}
+  </div>
+  return { show, notice }
+}
+
 export function useAction(queryKey?: readonly unknown[] | false) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
+  const { notice, show: setSuccess } = useFeedback()
   const [failure, setFailure] = useState<unknown>(null)
   async function run(action: () => Promise<void>, message = '') {
     setBusy(true); setError(''); setSuccess(''); setFailure(null)
@@ -260,7 +330,7 @@ export function useAction(queryKey?: readonly unknown[] | false) {
     finally { setBusy(false) }
   }
   function reset() { setError(''); setSuccess(''); setFailure(null) }
-  return { busy, run, failure, reset, notice: <>{error && <Notice error>{error}</Notice>}{success && <Notice>{success}</Notice>}</> }
+  return { busy, run, failure, reset, notice: <>{error && <Notice error>{error}</Notice>}{notice}</> }
 }
 // A modal dialog's backdrop is part of the dialog element: its clicks target the dialog, outside its box.
 function onBackdrop(event: MouseEvent<HTMLDialogElement>): boolean {
@@ -305,43 +375,46 @@ export function Modal({ title, close, children, disabled = false, className, res
     {children}
   </dialog>
 }
-export function Filters({ defaultPeriod }: { defaultPeriod?: DatePeriod }) {
+
+export function PermanentDeletion({ title, children, remove, close }: {
+  title: string; children: ReactNode; remove: () => Promise<void>; close: () => void
+}) {
   const { t } = useI18n()
-  const [params, setParams] = useSearchParams()
-  const effective = withDefaultPeriod(params, defaultPeriod)
-  const categories = useCatalog('categories'), tags = useCatalog('tags')
-  function change(key: string, value: string) {
-    setParams(previous => {
-      const next = withDefaultPeriod(previous, defaultPeriod)
-      if (value || defaultPeriod && (key === 'start' || key === 'end')) next.set(key, value); else next.delete(key)
-      if (key === 'category') {
-        next.delete('uncategorized')
-        if (value === 'uncategorized') { next.delete('category'); next.set('uncategorized', 'true') }
-      }
-      next.delete('page')
-      return next
-    }, { replace: true })
+  const operation = useAction()
+  return <Modal title={title} close={close} disabled={operation.busy}>
+    {children}
+    {operation.notice}
+    <div className="inline">
+      <button type="button" className="secondary" disabled={operation.busy} onClick={close}>{t('common.cancel')}</button>
+      <button type="button" className="secondary danger" disabled={operation.busy} onClick={() => void operation.run(async () => {
+        await remove()
+        close()
+      })}><Icon name="trash" size={16} />{operation.busy ? t('common.deleting') : t('common.deletePermanently')}</button>
+    </div>
+  </Modal>
+}
+
+/** All ways out of an editor share this guard. A successful save still closes directly. */
+export function useDraftGuard(dirty: boolean, close: () => void) {
+  const { t } = useI18n()
+  const [confirming, setConfirming] = useState(false)
+  useEffect(() => {
+    if (!dirty) return
+    function warn(event: BeforeUnloadEvent) { event.preventDefault() }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+  function dismiss() {
+    if (dirty) setConfirming(true)
+    else close()
   }
-  return <section className="filters" aria-label={t('common.filters.label')}>
-    <label>{t('common.filters.from')}<input type="date" value={effective.get('start') || ''} onChange={e => change('start', e.target.value)} /></label>
-    <label>{t('common.filters.to')}<input type="date" value={effective.get('end') || ''} onChange={e => change('end', e.target.value)} /></label>
-    <label>{t('common.filters.description')}<input type="search" placeholder={t('common.filters.search')} value={params.get('q') || ''} onChange={e => change('q', e.target.value)} /></label>
-    <label>{t('common.filters.category')}<select value={params.get('uncategorized') === 'true' ? 'uncategorized' : params.get('category') || ''} onChange={e => change('category', e.target.value)}>
-      <option value="">{t('common.filters.allCategories')}</option><option value="uncategorized">{t('common.filters.uncategorized')}</option>{categories.data?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-    </select></label>
-    <label>{t('common.filters.tag')}<select value={params.get('tag') || ''} onChange={e => change('tag', e.target.value)}>
-      <option value="">{t('common.filters.allTags')}</option>{tags.data?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-    </select></label>
-    <label>{t('common.filters.type')}<select value={params.get('flow') || ''} onChange={e => change('flow', e.target.value)}>
-      <option value="">{t('common.filters.allTypes')}</option><option value="income">{t('common.filters.income')}</option><option value="expense">{t('common.filters.expenses')}</option>
-    </select></label>
-    <details><summary>{t('common.filters.more')}</summary><div className="inline">
-      <label>{t('common.filters.merchant')}<input value={params.get('merchant') || ''} onChange={e => change('merchant', e.target.value)} /></label>
-      <label>{t('common.filters.minimum')}<input inputMode="decimal" value={params.get('minimum') || ''} onChange={e => change('minimum', e.target.value.replace(',', '.'))} /></label>
-      <label>{t('common.filters.maximum')}<input inputMode="decimal" value={params.get('maximum') || ''} onChange={e => change('maximum', e.target.value.replace(',', '.'))} /></label>
-    </div></details>
-    {params.has('merchant_exact') && <span className="filter-chip">{t('common.filters.merchantChip', { merchant: params.get('merchant_exact') || t('common.filters.noMerchant') })}<button type="button" className="quiet" aria-label={t('common.filters.removeMerchant')} onClick={() => change('merchant_exact', '')}><Icon name="close" size={14} /></button></span>}
-    <button className="quiet" onClick={() => setParams({})}>{t('common.filters.clear')}</button>
-    {(categories.error || tags.error) && <Notice error>{errorMessage(categories.error || tags.error)}</Notice>}
-  </section>
+  const keep = () => setConfirming(false)
+  const confirmation = confirming && <Modal title={t('common.draft.title')} close={keep}>
+    <p>{t('common.draft.warning')}</p>
+    <div className="inline">
+      <button type="button" onClick={keep}>{t('common.draft.keep')}</button>
+      <button type="button" className="secondary danger" onClick={close}>{t('common.draft.discard')}</button>
+    </div>
+  </Modal>
+  return { dismiss, confirmation }
 }

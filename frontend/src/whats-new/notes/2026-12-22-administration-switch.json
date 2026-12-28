@@ -1,0 +1,13 @@
+{
+  "kind": "improved",
+  "audience": "admins",
+  "icon": "menu",
+  "en": {
+    "title": "Switch between the portal and administration from the sidebar",
+    "body": "Choose Portal or Administration at the top of the menu. The switch stays in reach as you scroll, and on short screens you can expand just the group you need."
+  },
+  "es": {
+    "title": "Cambia entre el portal y la administración desde el menú lateral",
+    "body": "Elige Portal o Administración en la parte superior del menú. El selector sigue a mano al desplazarte y en pantallas bajas puedes desplegar solo el grupo que necesites."
+  }
+}

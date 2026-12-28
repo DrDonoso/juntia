@@ -176,8 +176,7 @@ test('a read failure is explicit and blocks destructive actions until the holder
   expect(await within(card).findByRole('alert')).toBeVisible()
   expect(card).not.toHaveTextContent('Unassigned')
   expect(button).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Deactivate user alice@example.org' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Delete user alice@example.org' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'More actions for alice@example.org' })).toBeDisabled()
   readFailure = false
   await user.click(screen.getByRole('button', { name: 'Retry loading the presidency' }))
   await waitFor(() => expect(button).toBeEnabled())
@@ -186,7 +185,8 @@ test('a read failure is explicit and blocks destructive actions until the holder
 
 test.each(['Deactivate', 'Delete', 'Edit'])('%s warns when the change will vacate the presidency', async operation => {
   const { user } = await openUsers()
-  await user.click(screen.getByRole('button', { name: `${operation} user alice@example.org` }))
+  if (operation !== 'Edit') await user.click(screen.getByRole('button', { name: 'More actions for alice@example.org' }))
+  await user.click(screen.getByRole(operation === 'Edit' ? 'button' : 'menuitem', { name: `${operation} user alice@example.org` }))
   const dialog = screen.getByRole('dialog')
   if (operation === 'Edit') {
     expect(within(dialog).queryByText(/This person holds the presidency/)).toBeNull()

@@ -90,7 +90,10 @@ test('requires a channel and sends the complete contact form without an author',
   const dialog = within(screen.getByRole('dialog', { name: 'New contact' }))
   await user.type(dialog.getByRole('textbox', { name: 'Name' }), 'Accountant')
   await user.click(dialog.getByRole('button', { name: 'Save contact' }))
-  expect((await dialog.findAllByRole('alert')).every(element => element.textContent?.includes('at least an email address'))).toBe(true)
+  const missing = await dialog.findByRole('alert')
+  expect(missing).toHaveTextContent('at least an email address')
+  expect(dialog.getByRole('textbox', { name: 'Contact phone' })).toHaveAttribute('aria-describedby', missing.id)
+  expect(dialog.getByRole('textbox', { name: 'Email' })).toHaveAttribute('aria-describedby', missing.id)
   expect(dialog.getByRole('textbox', { name: 'Email' })).toHaveAttribute('aria-invalid', 'true')
   expect(dialog.getByRole('textbox', { name: 'Contact phone' })).toHaveAttribute('aria-invalid', 'true')
   await user.type(dialog.getByRole('textbox', { name: 'Email' }), 'accountant@example.org')
@@ -98,9 +101,27 @@ test('requires a channel and sends the complete contact form without an author',
   await user.click(dialog.getByRole('option', { name: 'Lift' }))
   await user.click(dialog.getByRole('button', { name: 'Save contact' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(screen.getByText('Contact saved: Accountant.')).toHaveAttribute('role', 'status')
   expect(api).toHaveBeenCalledWith('/contacts', 'POST', {
     name: 'Accountant', company: '', email: 'accountant@example.org', phone: '', notes: '', tags: [1],
   })
+})
+
+test('closing an edited contact offers to keep the draft, but reverting all changes needs no confirmation', async () => {
+  const user = userEvent.setup()
+  page()
+  await contactAction(user, 'Edit')
+  const dialog = within(screen.getByRole('dialog', { name: 'Edit contact' }))
+  const notes = dialog.getByRole('textbox', { name: 'Notes' })
+  await user.type(notes, ' New detail')
+  await user.click(dialog.getByRole('button', { name: 'Close' }))
+  expect(screen.getByRole('dialog', { name: 'Discard changes?' })).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+  expect(notes).toHaveValue('Afternoons only New detail')
+  fireEvent.change(notes, { target: { value: contact.notes } })
+  await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(vi.mocked(api).mock.calls.some(([, method]) => method === 'PATCH')).toBe(false)
 })
 
 test('a conflict keeps the draft and requires an explicit current-version reload', async () => {
@@ -284,7 +305,7 @@ test('colored tags choose a legible foreground across light and dark backgrounds
   expect(tagTextColor('#ffff00')).toBe('#000000')
 })
 
-test('required fields have markers, no explanatory comments, and field-specific validation errors', async () => {
+test('name is required and the two contact channels have one shared requirement and field-specific errors', async () => {
   const user = userEvent.setup()
   page()
   await table()
@@ -294,9 +315,10 @@ test('required fields have markers, no explanatory comments, and field-specific 
   const email = form.getByRole('textbox', { name: 'Email' })
   const phone = form.getByRole('textbox', { name: 'Contact phone' })
   expect(name).toBeRequired()
-  expect(email).toBeRequired()
-  expect(phone).toBeRequired()
-  expect(form.getAllByText('*')).toHaveLength(3)
+  expect(email).not.toBeRequired()
+  expect(phone).not.toBeRequired()
+  expect(form.getAllByText('*')).toHaveLength(1)
+  expect(form.getByRole('group', { name: 'Email or phone: enter at least one.' })).toContainElement(phone)
   expect(form.queryByText(/Visible to the whole community/)).toBeNull()
   expect(form.queryByText(/Optional\. 7 to 15 digits/)).toBeNull()
   await user.click(form.getByRole('button', { name: 'Save contact' }))

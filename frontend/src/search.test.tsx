@@ -92,7 +92,7 @@ test('words are compared without case and accents, and marked wherever they appe
 test('each result opens its own page, or the dialog of its page', () => {
   expect(hits.map(hitPath)).toEqual([
     '/actions/3', '/events?event=9', '/documents/folders/4?file=7', '/contacts?contact=5',
-    '/transactions?q=DIRECT+DEBIT+LIFT+ALARM&start=2026-10-02&end=2026-10-02', '/actions/4',
+    '/transactions?transaction=11', '/actions/4',
   ])
   expect(hitPath({ kind: 'file', id: 8, title: 'Rules.pdf', excerpt: null, document_kind: 'pdf', folder_id: null, location: [] })).toBe('/documents?file=8')
   expect(hitPath({ kind: 'folder', id: 4, title: 'Contracts', excerpt: null, location: [] })).toBe('/documents/folders/4')
@@ -168,19 +168,21 @@ test('Enter without a chosen result opens the page with every result, like the l
   // At once, without waiting for the list.
   await user.type(box, ' lift doors {Enter}')
   expect(address()).toHaveTextContent(/^\/search\?q=lift\+doors$/)
-  expect(box).toHaveValue('')
+  expect(box).toHaveValue('lift doors')
   expect(screen.getByRole('main')).toHaveFocus()
+  await user.clear(box)
   await user.click((await results(box))[3])
   expect(address()).toHaveTextContent('/contacts?contact=5')
   await results(box)
   await user.keyboard('{ArrowUp}{Enter}')
   expect(address()).toHaveTextContent(/^\/search\?q=lift$/)
+  await user.clear(box)
   await user.click((await results(box))[0])
   expect(address()).toHaveTextContent('/actions/3')
   await results(box)
   await user.click(screen.getByRole('option', { name: 'See all results' }))
   expect(address()).toHaveTextContent(/^\/search\?q=lift$/)
-  expect(box).toHaveValue('')
+  expect(box).toHaveValue('lift')
 })
 
 test('says when nothing matches and when the search failed', async () => {

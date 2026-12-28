@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import type { ActionOut, ContactOut, ContactTagOut } from '../src/api/schema.gen'
-import { signInAsAdministrator } from './support'
+import { enableMobileDarkMode, signInAsAdministrator } from './support'
 
 test.use({ actionTimeout: 15_000 })
 
@@ -83,7 +83,7 @@ test('administration edits independent label catalogs and redirects community vi
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
     await page.screenshot({ path: testInfo.outputPath(`community-labels-${width}.png`), fullPage: true })
   }
-  await page.getByRole('button', { name: 'Dark mode', exact: true }).click()
+  await enableMobileDarkMode(page)
   await actions.getByRole('button', { name: `Edit ${actionName}`, exact: true }).click()
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   expect(await page.getByRole('dialog').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)

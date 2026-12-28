@@ -109,10 +109,12 @@ test('an interrupted upload continues from the bytes the server already has', as
     stored += request.bytes ?? 0
     return reply({ code: 'bad_gateway' }, 502)
   })
-  await upload(4 * MiB)
+  const retrying = vi.fn()
+  await uploadDocument({ file: file(4 * MiB), uploadId: 'upload-1', target: { folderId: 3 }, chunkBytes: 4 * MiB, sleep, retrying, now: () => clock })
   expect(chunks()).toEqual([[2 * MiB, MiB], [3 * MiB, MiB]])
   expect(sent.map(request => request.method)).toEqual(['POST', 'PUT', 'GET', 'PUT', 'POST'])
   expect(sleep).toHaveBeenCalledOnce()
+  expect(retrying.mock.calls).toEqual([[true], [false]])
 })
 
 test('a chunk the server already received resumes from its offset without waiting', async () => {

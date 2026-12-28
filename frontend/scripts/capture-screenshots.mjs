@@ -100,7 +100,7 @@ const SHOTS = [
       await go(page, `/?start=${yearAgo}&end=${today}`)
       await heading(page, 'Community finances').waitFor()
       await page.locator('.recharts-bar-rectangle').first().waitFor()
-      await page.locator('.recharts-pie-sector').first().waitFor()
+      await page.locator('.category-track').first().waitFor()
     },
   },
   {
@@ -239,10 +239,7 @@ const SHOTS = [
     async capture(page) {
       await go(page, '/admin/rules')
       await heading(page, 'Classification rules').waitFor()
-      const rule = page.locator('section.rule-editor', { has: page.getByRole('heading', { name: 'Lift maintenance', exact: true }) })
-      await rule.getByRole('button', { name: 'Preview on history' }).click()
-      await rule.locator('.notice li').first().waitFor()
-      await scrollPast(rule.locator('xpath=preceding-sibling::section[1]'))
+      await page.getByRole('button', { name: 'Edit rule: Lift maintenance', exact: true }).waitFor()
     },
   },
   {
@@ -275,8 +272,6 @@ const SHOTS = [
       await go(page, `/?start=${yearAgo}&end=${today}`)
       await heading(page, 'Community finances').waitFor()
       await page.locator('.recharts-bar-rectangle').first().waitFor()
-      // The figures and the monthly trend, below the filters.
-      await scrollPast(page.locator('section.filters'))
     },
   },
 ]

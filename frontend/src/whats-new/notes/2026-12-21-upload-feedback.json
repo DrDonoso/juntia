@@ -1,0 +1,14 @@
+{
+  "kind": "fixed",
+  "audience": "everyone",
+  "icon": "upload",
+  "link": "/documents",
+  "en": {
+    "title": "Know when a file has been saved",
+    "body": "You can move around Juntia while documents and PDFs attached to actions upload. Keep the tab open: confirmations disappear on their own, and any problems stay visible."
+  },
+  "es": {
+    "title": "Sabrás cuándo se ha guardado cada archivo",
+    "body": "Puedes moverte por Juntia mientras subes documentos o adjuntas PDF a una actuación. Mantén la pestaña abierta: las confirmaciones desaparecen solas y los problemas quedan a la vista."
+  }
+}

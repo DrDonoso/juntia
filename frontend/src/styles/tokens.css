@@ -61,9 +61,13 @@
   /* Hero sheen: top-right burst, layered over --brand-gradient */
   --brand-gradient-sheen: radial-gradient(120% 140% at 88% 8%, rgba(255, 255, 255, 0.16), transparent 58%);
 
-  --bg: #f4f6f9;
+  --bg: #eaf1f8;
+  --rail: #0c3150;
+  --rail-active: #1c4b6c;
+  --rail-accent: #5be4bb;
   --surface: #ffffff;
   --border: #e3e8ef;
+  --control-border: #708298;
   --text: #16202e;
   --text-muted: #5a6577;
   --primary: #1a4d8f;
@@ -246,9 +250,12 @@
 
 /* ─── Design tokens — Dark (explicit) ────────────────────────────── */
 [data-theme="dark"] {
+  --rail: #07111e;
+  --rail-active: #143653;
   --bg: #0c1420;
   --surface: #131d2c;
   --border: #24334a;
+  --control-border: #788ba2;
   --text: #e6edf6;
   --text-muted: #8b9ab0;
   --primary: #5aa5ec;
@@ -289,9 +296,12 @@
 /* ─── Design tokens — Dark (system preference, only when explicit not set) ─ */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    --rail: #07111e;
+    --rail-active: #143653;
     --bg: #0c1420;
     --surface: #131d2c;
     --border: #24334a;
+    --control-border: #788ba2;
     --text: #e6edf6;
     --text-muted: #8b9ab0;
     --primary: #5aa5ec;
@@ -348,6 +358,7 @@ a { color: var(--primary); text-decoration: none; }
 }
 :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):focus-visible {
   outline: none;
+  border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.22);
 }
 

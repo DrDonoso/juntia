@@ -7,17 +7,18 @@ import type {
   DocumentBrowseOut, DocumentEventOut, DocumentExcerpt, DocumentFolderInfoOut, DocumentFolderOut, DocumentFolderRef, DocumentHistoryPage,
   DocumentInfoOut, DocumentLimitsOut, DocumentOut, DocumentSearchPage, DocumentTextOut, DocumentTreeFolderOut, DocumentVersionOut,
 } from './api/schema.gen'
-import { useReaderAuth } from './auth'
-import { ActionTime, byteSize } from './community-action-shared'
-import { extensionOf, uploads, useUploads, type UploadEntry } from './document-upload'
+import { ActionTime } from './community-action-shared'
+import { extensionOf } from './document-upload'
+import { uploads, useUploads } from './uploads'
 import { FilePreview, opensInViewer, plainClick, type PreviewFile } from './file-preview'
-import { compareText, dateTimeFormat, formatNumber, useI18n, type Translate } from './i18n'
+import { compareText, dateTimeFormat, formatNumber, upperCase, useI18n, type Translate } from './i18n'
 import { Icon, type IconName } from './icons'
-import { Modal, Notice, Pagination, authorName, useAction, useFeatures } from './shared'
+import { Modal, Notice, Pagination, authorName, byteSize, useAction, useFeatures, useFeedback } from './shared'
 
 export type DocumentKind = DocumentOut['kind']
 export type DocumentItem = { kind: 'folder'; value: DocumentFolderOut } | { kind: 'file'; value: DocumentOut }
 type Sort = 'name' | 'modified' | 'size'
+type SelectedItem = { item: DocumentItem; location: DocumentFolderRef[] }
 type Dialog = { kind: 'folder' } | { kind: 'rename' | 'move' | 'delete' | 'info'; item: DocumentItem } | { kind: 'view'; file: PreviewFile }
 
 const KIND_ICONS: Record<DocumentKind, IconName> = {
@@ -96,16 +97,20 @@ export function DocumentsPage() {
   return <DocumentFeatureGate><DocumentsBrowser /></DocumentFeatureGate>
 }
 
+function useBrowserOptions() {
+  const [selected, setSelected] = useState(() => new Map<string, SelectedItem>())
+  const [mode, setMode] = useState<'grid' | 'list'>('grid')
+  return { selected, setSelected, mode, setMode }
+}
+
 function DocumentsBrowser() {
   const { t } = useI18n()
   const params = useParams()
-  const reader = useReaderAuth()
-  const identity = reader.data?.authenticated ? String(reader.data.user_id) : null
-  useEffect(() => { if (identity !== null) uploads.claim(identity) }, [identity])
   const folderId = folderParam(params.folderId)
+  const options = useBrowserOptions()
   if (folderId === undefined) return <section className="card"><Notice error>{t('errors.codes.document_folder_not_found')}</Notice>
     <Link to="/documents">{t('documents.backToRoot')}</Link></section>
-  return <FolderView key={folderId ?? 'root'} folderId={folderId} />
+  return <FolderView key={folderId ?? 'root'} folderId={folderId} {...options} />
 }
 
 function useBrowse(folderId: number | null) {
@@ -148,9 +153,10 @@ function accept(limits: DocumentLimitsOut): string {
   return limits.extensions.map(extension => `.${extension}`).join(',')
 }
 
-function FolderView({ folderId }: { folderId: number | null }) {
+function FolderView({ folderId, selected, setSelected, mode, setMode }: { folderId: number | null } & ReturnType<typeof useBrowserOptions>) {
   const { t } = useI18n()
   const query = useBrowse(folderId)
+  const recent = new Set(useUploads().flatMap(entry => entry.result ? [entry.result.id] : []))
   const [params, setParams] = useSearchParams()
   // The search covers all of Documents, wherever it is typed; the address keeps it for Back.
   const search = params.get('q') ?? '', q = search.trim(), searchPage = pageParam(params.get('page'))
@@ -164,9 +170,8 @@ function FolderView({ folderId }: { folderId: number | null }) {
   }
   const [sort, setSort] = useState<Sort>('name')
   const results = useSearch(q, sort, searchPage)
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [dialog, setDialog] = useState<Dialog | null>(null)
-  const [message, setMessage] = useState('')
+  const { notice, show: setMessage } = useFeedback()
   const fileInput = useRef<HTMLInputElement>(null), versionInput = useRef<HTMLInputElement>(null)
   const versionTarget = useRef<DocumentOut | null>(null), list = useRef<HTMLHeadingElement>(null)
   const headingId = useId()
@@ -188,20 +193,36 @@ function FolderView({ folderId }: { folderId: number | null }) {
   ])
   const excerpts = new Map<string, DocumentExcerpt | null>((found?.files ?? []).map(value => [`file:${value.id}`, value.excerpt] as const))
   const shown = q ? matches : items
-  const chosen = shown.filter(item => selected.has(itemKey(item)))
+  // Keep off-page entries, but refresh names, paths and sizes when their listing is fetched again.
+  useEffect(() => {
+    if (!data) return
+    setSelected(previous => {
+      if (!previous.size) return previous
+      const next = new Map(previous)
+      function refresh(item: DocumentItem, location: DocumentFolderRef[]) {
+        const key = itemKey(item)
+        if (next.has(key)) next.set(key, { item, location })
+      }
+      if (data.folder) refresh({ kind: 'folder', value: data.folder }, data.path.slice(0, -1))
+      for (const value of data.folders) refresh({ kind: 'folder', value }, data.path)
+      for (const value of data.files) refresh({ kind: 'file', value }, data.path)
+      for (const value of found?.folders ?? []) refresh({ kind: 'folder', value }, value.location)
+      for (const value of found?.files ?? []) refresh({ kind: 'file', value }, value.location)
+      return next
+    })
+  }, [data, found, setSelected])
   function filter(changes: { q?: string; page?: number }) {
     const next = new URLSearchParams(params)
     if (changes.q !== undefined) {
       if (changes.q) next.set('q', changes.q); else next.delete('q')
-      setSelected(new Set())
     }
     if (changes.page && changes.page > 1) next.set('page', String(changes.page)); else next.delete('page')
     setParams(next, { replace: true })
   }
   function toggle(item: DocumentItem) {
     setSelected(previous => {
-      const next = new Set(previous), key = itemKey(item)
-      if (!next.delete(key)) next.add(key)
+      const next = new Map(previous), key = itemKey(item)
+      if (!next.delete(key)) next.set(key, { item, location: locations.get(key) ?? data?.path ?? [] })
       return next
     })
   }
@@ -228,7 +249,7 @@ function FolderView({ folderId }: { folderId: number | null }) {
       <div className="inline documents-toolbar">
         <button type="button" className="secondary" disabled={!data} onClick={() => { setMessage(''); setDialog({ kind: 'folder' }) }}>
           <Icon name="folder-plus" />{t('documents.newFolder')}</button>
-        <button type="button" disabled={!data} onClick={() => fileInput.current?.click()}><Icon name="upload" />{t('documents.upload')}</button>
+        <button type="button" disabled={!data || !!query.error} onClick={() => fileInput.current?.click()}><Icon name="upload" />{t('documents.upload', { folder: folderName })}</button>
         {data && <input ref={fileInput} type="file" multiple hidden accept={accept(data.limits)} aria-label={t('documents.uploadInput')}
           onChange={event => {
             const files = Array.from(event.currentTarget.files ?? [])
@@ -243,9 +264,15 @@ function FolderView({ folderId }: { folderId: number | null }) {
         }} />}
       </div>
     </div>
-    <p className="notice documents-public"><Icon name="info" size={16} />{t('documents.publicNotice')}</p>
-    <UploadQueue />
-    {message && <Notice>{message}</Notice>}
+    <div className="notice documents-public"><Icon name="info" size={16} /><div>
+      <p>{t('documents.publicNotice')}</p>
+      {data && <p>{t('documents.uploadLimits', {
+        types: upperCase(data.limits.extensions.filter(ext => !data.limits.video_extensions.includes(ext)).join(', ')),
+        size: byteSize(data.limits.max_file_bytes), videos: upperCase(data.limits.video_extensions.join(', ')),
+        videoSize: byteSize(data.limits.max_video_bytes),
+      })}</p>}
+    </div></div>
+    {notice}
     {query.isPending && <Notice>{t('documents.loading')}</Notice>}
     {query.error && <section className="card">
       <Notice error>{errorMessage(query.error)}</Notice>
@@ -254,7 +281,7 @@ function FolderView({ folderId }: { folderId: number | null }) {
         : <button type="button" className="secondary" disabled={query.isFetching} onClick={() => void query.refetch()}>{t('common.retryLoading')}</button>}
     </section>}
     {data && !query.error && <>
-      {chosen.length > 0 && <SelectionBar items={chosen} limits={data.limits} clear={() => setSelected(new Set())} />}
+      {selected.size > 0 && <SelectionBar selected={selected} limits={data.limits} remove={toggle} clear={() => setSelected(new Map())} />}
       <section className="card documents-browser" aria-labelledby={headingId}>
         <div className="documents-browser-header">
           <h2 id={headingId} ref={list} tabIndex={-1}>{!q ? t('documents.list.title', { count: items.length })
@@ -271,6 +298,12 @@ function FolderView({ folderId }: { folderId: number | null }) {
               <option value="modified">{t('documents.sort.modified')}</option>
               <option value="size">{t('documents.sort.size')}</option>
             </select></label>
+            <div className="view-buttons" role="group" aria-label={t('documents.list.layout')}>
+              {(['grid', 'list'] as const).map(value => <button key={value} type="button" className="secondary"
+                aria-pressed={mode === value} onClick={() => setMode(value)}>
+                <Icon name={value === 'grid' ? 'dashboard' : 'list'} size={16} />{t(`documents.list.${value}`)}
+              </button>)}
+            </div>
           </div>
         </div>
         {q ? <>
@@ -279,23 +312,18 @@ function FolderView({ folderId }: { folderId: number | null }) {
             <button type="button" className="secondary" disabled={results.isFetching} onClick={() => void results.refetch()}>{t('common.retryLoading')}</button></>}
           {found && found.pending > 0 && <p className="muted documents-search-pending">
             <Icon name="info" size={16} />{t('documents.search.pending', { count: found.pending })}</p>}
-          {found && (matches.length === 0
-            ? <p className="empty">{searchPage > 1 ? t('documents.search.emptyPage') : t('documents.search.empty', { query: q })}</p>
-            : <ul className="document-grid" aria-label={t('documents.search.listLabel', { query: q })} aria-busy={results.isFetching}
-              data-selecting={chosen.length > 0 || undefined}>
-              {matches.map(item => <DocumentCard key={itemKey(item)} item={item} selected={selected.has(itemKey(item))}
-                toggle={() => toggle(item)} act={action => act(action, item)} newVersion={newVersion}
-                view={file => { setMessage(''); setDialog({ kind: 'view', file }) }} location={locations.get(itemKey(item))}
-                excerpt={excerpts.get(itemKey(item))} />)}
-            </ul>)}
-          {found && <Pagination page={searchPage} pages={found.pages} change={page => filter({ page })} busy={results.isFetching}
-            label={t('documents.search.pagination')} />}
-        </> : items.length === 0 ? <p className="empty">{folderId === null ? t('documents.empty.root') : t('documents.empty.folder')}</p>
-          : <ul className="document-grid" aria-label={t('documents.list.label', { folder: folderName })} data-selecting={chosen.length > 0 || undefined}>
-            {items.map(item => <DocumentCard key={itemKey(item)} item={item} selected={selected.has(itemKey(item))}
-              toggle={() => toggle(item)} act={action => act(action, item)} newVersion={newVersion}
-              view={file => { setMessage(''); setDialog({ kind: 'view', file }) }} />)}
-          </ul>}
+          {found && !matches.length && <p className="empty">{searchPage > 1 ? t('documents.search.emptyPage') : t('documents.search.empty', { query: q })}</p>}
+        </> : !items.length && <p className="empty">{folderId === null ? t('documents.empty.root') : t('documents.empty.folder')}</p>}
+        {shown.length > 0 && <ul className="document-grid" data-layout={mode} data-selecting={selected.size > 0 || undefined}
+          aria-label={q ? t('documents.search.listLabel', { query: q }) : t('documents.list.label', { folder: folderName })}
+          aria-busy={q ? results.isFetching : query.isFetching}>
+          {shown.map(item => <DocumentCard key={itemKey(item)} item={item} selected={selected.has(itemKey(item))} recent={item.kind === 'file' && recent.has(item.value.id)}
+            toggle={() => toggle(item)} act={action => act(action, item)} newVersion={newVersion}
+            view={file => { setMessage(''); setDialog({ kind: 'view', file }) }} location={locations.get(itemKey(item))}
+            excerpt={excerpts.get(itemKey(item))} />)}
+        </ul>}
+        {found && <Pagination page={searchPage} pages={found.pages} change={page => filter({ page })} busy={results.isFetching}
+          label={t('documents.search.pagination')} />}
       </section>
     </>}
     {dialog?.kind === 'folder' && <FolderDialog parentId={folderId} close={() => setDialog(null)}
@@ -305,7 +333,8 @@ function FolderView({ folderId }: { folderId: number | null }) {
     {dialog?.kind === 'move' && <MoveDialog item={dialog.item} close={() => setDialog(null)}
       done={() => finished(t('documents.move.done', { name: dialog.item.value.name }))} />}
     {dialog?.kind === 'delete' && <DeleteDialog item={dialog.item} close={() => setDialog(null)} done={() => {
-      setSelected(previous => { const next = new Set(previous); next.delete(itemKey(dialog.item)); return next })
+      setSelected(previous => new Map([...previous].filter(([key, entry]) => key !== itemKey(dialog.item)
+        && !(dialog.item.kind === 'folder' && entry.location.some(folder => folder.id === dialog.item.value.id)))))
       finished(t('documents.deletion.done', { name: dialog.item.value.name }))
     }} />}
     {dialog?.kind === 'info' && <InfoDialog item={dialog.item} close={() => setDialog(null)}
@@ -416,8 +445,8 @@ export function ItemMenu({ label, options }: { label: string; options: MenuOptio
   </div>
 }
 
-function DocumentCard({ item, selected, toggle, act, newVersion, view, location, excerpt }: {
-  item: DocumentItem; selected: boolean; toggle: () => void
+function DocumentCard({ item, selected, recent, toggle, act, newVersion, view, location, excerpt }: {
+  item: DocumentItem; selected: boolean; recent: boolean; toggle: () => void
   act: (action: 'rename' | 'move' | 'delete' | 'info') => void; newVersion: (file: DocumentOut) => void
   view: (file: PreviewFile) => void
   // The folders above a search result.
@@ -458,43 +487,51 @@ function DocumentCard({ item, selected, toggle, act, newVersion, view, location,
   if (item.kind === 'file' ? item.value.can_manage : item.value.can_delete) {
     options.push({ id: 'delete', label: t('documents.menu.delete'), icon: 'trash', danger: true, run: () => act('delete') })
   }
-  return <li className={`document-card${selected ? ' selected' : ''}`}>
-    <input type="checkbox" className="document-check" checked={selected} onChange={toggle} aria-label={t('documents.card.select', { name })} />
+  return <li className={`document-card${selected ? ' selected' : ''}`} data-kind={item.kind} data-uploaded={recent || undefined}>
+    <label className="document-check-target">
+      <input type="checkbox" className="document-check" checked={selected} onChange={toggle} aria-label={t('documents.card.select', { name })} />
+    </label>
     {item.kind === 'folder'
       ? <Link className="document-open" to={`/documents/folders/${item.value.id}`}>
         <Icon name="folder" size={40} className="document-icon document-icon-folder" /><span className="document-name">{name}</span></Link>
-      : <a className="document-open" href={item.value.previewable ? previewUrl(item.value.current.id) : downloadUrl(item.value.current.id)}
-        {...item.value.previewable ? { target: '_blank', rel: 'noopener noreferrer' } : { download: '' }} onClick={openViewer}>
+      : <a className="document-open" href={preview ? previewUrl(item.value.current.id) : downloadUrl(item.value.current.id)}
+        aria-label={preview ? t('documents.card.preview', { name }) : t('documents.card.download', { name })}
+        {...preview ? { target: '_blank', rel: 'noopener noreferrer' } : { download: '' }} onClick={openViewer}>
         <Icon name={kindIcon(item.value.kind)} size={40} className={`document-icon document-icon-${item.value.kind}`} />
+        <span className="document-intent">{preview ? t('documents.card.previewTitle') : t('documents.menu.download')}</span>{' '}
         <span className="document-name">{name}</span></a>}
     <p className="document-meta">{item.kind === 'folder'
       ? t('documents.card.folderMeta', { count: item.value.file_count, size: byteSize(item.value.size) })
-      : t('documents.card.fileMeta', { size: byteSize(item.value.current.size), date: shortDate(item.value.updated_at) })}
-      {item.kind === 'file' && item.value.version_count > 1 && <span className="tag">{t('documents.card.version', { number: item.value.version_count })}</span>}
+      : t('documents.card.fileMeta', { type: upperCase(item.value.current.extension), size: byteSize(item.value.current.size), date: shortDate(item.value.updated_at) })}
+      {item.kind === 'file' && <span className="tag">{t('documents.card.version', { number: item.value.current.number })}</span>}
     </p>
     {location && <p className="document-location"><Link to={folderLink(location)}><Icon name="folder" size={14} />
       {t('documents.card.location', { location: locationText(location.map(folder => folder.name), t) })}</Link></p>}
     {excerpt && <p className="document-excerpt">{excerpt.before}<mark>{excerpt.match}</mark>{excerpt.after}</p>}
     <div className="document-card-actions">
-      {preview && <a className="button quiet icon-button" href={`/api${preview.path}`}
-        target="_blank" rel="noopener noreferrer" aria-label={t('documents.card.preview', { name })}
-        title={t('documents.card.previewTitle')} onClick={openViewer}>
-        <Icon name="eye" /></a>}
       <ItemMenu label={t('documents.menu.label', { name })} options={options} />
     </div>
   </li>
 }
 
-function SelectionBar({ items, limits, clear }: { items: DocumentItem[]; limits: DocumentLimitsOut; clear: () => void }) {
+function SelectionBar({ selected, limits, clear, remove }: {
+  selected: ReadonlyMap<string, SelectedItem>; limits: DocumentLimitsOut; clear: () => void; remove: (item: DocumentItem) => void
+}) {
   const { t } = useI18n()
+  const [review, setReview] = useState(false)
+  const entries = [...selected.values()]
+  // Keep explicit choices when a parent is deselected, but never send or charge for a file twice.
+  const covered = ({ location }: SelectedItem) => location.some(folder => selected.has(`folder:${folder.id}`))
+  const items = entries.filter(entry => !covered(entry)).map(entry => entry.item)
   const files = items.reduce((total, item) => total + (item.kind === 'folder' ? item.value.file_count : 1), 0)
   const size = items.reduce((total, item) => total + itemSize(item), 0)
   const tooMany = items.length > limits.archive_max_items
   const tooLarge = files > limits.archive_max_files || size > limits.archive_max_bytes
   return <section className="card document-selection" aria-label={t('documents.selection.label')}>
-    <p role="status"><strong>{t('documents.selection.count', { count: items.length })}</strong>
+    <p role="status"><strong>{t('documents.selection.count', { count: entries.length })}</strong>
       {' · '}{t('documents.selection.contents', { count: files, size: byteSize(size) })}</p>
     <div className="inline">
+      <button type="button" className="secondary" onClick={() => setReview(true)}>{t('documents.selection.review')}</button>
       {tooMany || tooLarge
         ? <button type="button" disabled><Icon name="download" />{t('documents.selection.download')}</button>
         : <a className="button" href={archiveUrl(items)} download=""><Icon name="download" />{t('documents.selection.download')}</a>}
@@ -504,61 +541,16 @@ function SelectionBar({ items, limits, clear }: { items: DocumentItem[]; limits:
     {!tooMany && tooLarge && <Notice error>{t('documents.selection.tooLarge', {
       files: formatNumber(limits.archive_max_files), size: byteSize(limits.archive_max_bytes),
     })}</Notice>}
-  </section>
-}
-
-function uploadStatus(entry: UploadEntry, translate: Translate): string {
-  switch (entry.state) {
-    case 'waiting': return translate('documents.uploads.states.waiting')
-    case 'uploading': return translate('documents.uploads.states.uploading', {
-      sent: byteSize(entry.sent), total: byteSize(entry.file.size),
-      percent: formatNumber(entry.file.size ? entry.sent / entry.file.size : 1, { style: 'percent' }),
-    })
-    case 'checking': return translate('documents.uploads.states.checking')
-    case 'done': return translate('documents.uploads.states.done', { name: entry.result?.name ?? entry.file.name })
-    case 'cancelled': return translate('documents.uploads.states.cancelled')
-    case 'failed': return translate('documents.uploads.states.failed')
-  }
-}
-
-function uploadProblem(entry: UploadEntry, translate: Translate): string {
-  if (entry.problem === 'unsupported') return translate('documents.uploads.problems.unsupported')
-  if (entry.problem === 'empty') return translate('documents.uploads.problems.empty')
-  if (entry.problem === 'too_large') return translate('documents.uploads.problems.tooLarge', { size: byteSize(entry.limitBytes) })
-  return errorMessage(entry.error)
-}
-
-function UploadQueue() {
-  const { t } = useI18n()
-  const entries = useUploads(), heading = useId()
-  if (!entries.length) return null
-  const finished = entries.some(entry => entry.state === 'done' || entry.state === 'cancelled')
-  return <section className="card document-uploads" aria-labelledby={heading}>
-    <div className="documents-browser-header">
-      <h2 id={heading}>{t('documents.uploads.title')}</h2>
-      {finished && <button type="button" className="quiet" onClick={() => uploads.clearFinished()}>{t('documents.uploads.clear')}</button>}
-    </div>
-    <p className="muted">{t('documents.uploads.keepOpen')}</p>
-    <ul className="document-upload-list">{entries.map(entry => {
-      const active = entry.state === 'waiting' || entry.state === 'uploading' || entry.state === 'checking'
-      return <li key={entry.key} data-state={entry.state}>
-        <div className="document-upload-info">
-          <strong className="document-name">{entry.file.name}</strong>
-          <span className="muted">{t('documents.uploads.destination', { folder: entry.destination })}</span>
+    {review && <Modal title={t('documents.selection.review')} close={() => setReview(false)}>
+      <ul className="selection-list">{entries.map(entry => <li key={itemKey(entry.item)}>
+        <div><strong>{entry.item.value.name}</strong>
+          <p className="muted">{locationText(entry.location.map(folder => folder.name), t)} · {byteSize(itemSize(entry.item))}</p>
+          {covered(entry) && <span className="tag">{t('documents.selection.included')}</span>}
         </div>
-        {entry.state !== 'failed' && entry.state !== 'cancelled' && <progress max={entry.file.size || 1} value={entry.state === 'done' ? entry.file.size || 1 : entry.sent}
-          aria-label={t('documents.uploads.progress', { name: entry.file.name })} />}
-        <p className="muted" role="status">{uploadStatus(entry, t)}</p>
-        {entry.state === 'failed' && <Notice error>{uploadProblem(entry, t)}</Notice>}
-        <div className="inline">
-          {entry.state === 'failed' && !entry.problem && <button type="button" className="secondary" onClick={() => uploads.retry(entry.key)}>
-            <Icon name="refresh" size={16} />{t('documents.uploads.retry')}</button>}
-          {active && <button type="button" className="secondary" onClick={() => uploads.cancel(entry.key)}>{t('documents.uploads.cancel')}</button>}
-          {!active && <button type="button" className="quiet" onClick={() => uploads.dismiss(entry.key)}
-            aria-label={t('documents.uploads.dismissLabel', { name: entry.file.name })}>{t('documents.uploads.dismiss')}</button>}
-        </div>
-      </li>
-    })}</ul>
+        <button type="button" className="secondary icon-button" aria-label={t('documents.selection.remove', { name: entry.item.value.name })}
+          onClick={() => remove(entry.item)}><Icon name="close" /></button>
+      </li>)}</ul>
+    </Modal>}
   </section>
 }
 

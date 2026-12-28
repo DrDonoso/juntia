@@ -3,12 +3,12 @@ import {
 } from 'react'
 import { api, errorMessage } from './api/client'
 import type { CommunityImageOut } from './api/schema.gen'
-import { byteSize, createUploadId } from './community-action-shared'
 import { IMAGE_TYPES, ImagePreparationError, MAX_IMAGE_BYTES, isImageType, prepareImage, type ImageProblem } from './image-upload'
 import { useI18n } from './i18n'
 import { Icon } from './icons'
 import { MarkdownText } from './markdown'
-import { Notice } from './shared'
+import { Notice, byteSize } from './shared'
+import { createUploadId } from './uploads'
 
 /** The section whose API stores and serves the images of a text. */
 export type ImageScope = 'actions' | 'events'

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api, cache, errorMessage } from './api/client'
 import type { DocumentTextFileOut, DocumentTextFilePage, DocumentTextQueueOut, DocumentTextSummaryOut } from './api/schema.gen'
@@ -56,6 +56,7 @@ export function DocumentReadingPage() {
   const [outcome, setOutcome] = useState('')
   const action = useAction(false)
   const progressHeading = useId(), filesHeading = useId()
+  const filterField = useRef<HTMLSelectElement>(null)
   const summary = useQuery({
     queryKey: [...KEY, 'summary'],
     queryFn: ({ signal }) => api<DocumentTextSummaryOut>('/admin/documents/text', 'GET', undefined, signal),
@@ -86,7 +87,7 @@ export function DocumentReadingPage() {
     return t('documents.admin.reading.files.queued', { name: item.name })
   })
   const data = summary.data, counts = data?.counts
-  const done = counts ? counts.readable - counts.pending : 0
+  const processed = counts ? counts.text + counts.empty + counts.failed : 0
   const language = data ? t(`documents.admin.reading.engine.languages.${data.engine.language}`) : ''
   const filterName = t(`documents.admin.reading.files.filters.${filter}`)
   return <>
@@ -100,10 +101,19 @@ export function DocumentReadingPage() {
       {summary.error && <><Notice error>{errorMessage(summary.error)}</Notice>
         <button type="button" className="secondary" disabled={summary.isFetching} onClick={() => void summary.refetch()}>{t('common.retryLoading')}</button></>}
       {data && counts && <>
-        {counts.readable === 0 ? <p>{t('documents.admin.reading.progress.nothing')}</p> : <>
-          <p className="storage-figure">{t('documents.admin.reading.progress.figure', { done: formatNumber(done), count: counts.readable })}</p>
-          <ProgressMeter done={done} total={counts.readable} />
-          <p>{counts.pending > 0 ? t('documents.admin.reading.progress.waiting', { count: counts.pending }) : t('documents.admin.reading.progress.done')}</p>
+        {counts.readable === 0 ? <p>{counts.files ? t('documents.admin.reading.counts.unsupported') : t('documents.admin.reading.progress.nothing')}</p> : <>
+          <p className="storage-figure">{t('documents.admin.reading.progress.figure', { done: formatNumber(processed), count: counts.readable })}</p>
+          <ProgressMeter done={processed} total={counts.readable} />
+          {counts.pending > 0 && <p>{t('documents.admin.reading.progress.waiting', { count: counts.pending })}</p>}
+          {counts.text === counts.files && !counts.partial && !counts.needs_ocr && <p>{t('documents.admin.reading.progress.done')}</p>}
+          {counts.failed > 0 && <div className="notice warning inline">
+            <span role="status">{t('documents.admin.reading.progress.failed', { count: counts.failed })}</span>
+            <button type="button" className="secondary" onClick={() => {
+              setFilter('failed'); setPage(1)
+              filterField.current?.focus()
+              filterField.current?.scrollIntoView?.({ block: 'center' })
+            }}>{t('documents.admin.reading.progress.showFailed')}</button>
+          </div>}
         </>}
         {data.reading && <p>{rich('documents.admin.reading.progress.reading', {
           strong: chunks => <strong>{chunks}</strong>, time: () => <ActionTime value={data.reading?.started_at ?? ''} />,
@@ -127,7 +137,7 @@ export function DocumentReadingPage() {
     <section className="card" aria-labelledby={filesHeading}>
       <div className="document-reading-header">
         <h2 id={filesHeading}>{t('documents.admin.reading.files.title')}</h2>
-        <label>{t('documents.admin.reading.files.filter')}<select value={filter} onChange={event => {
+        <label>{t('documents.admin.reading.files.filter')}<select ref={filterField} value={filter} onChange={event => {
           setFilter(FILTERS.find(value => value === event.target.value) ?? 'all')
           setPage(1)
         }}>
@@ -147,7 +157,8 @@ export function DocumentReadingPage() {
               <div className="action-file-info"><strong>{item.name}</strong>
                 <p className="muted">{locationText(item.location.map(folder => folder.name), t)}</p>
                 <p className={item.status === 'failed' ? 'document-reading-failed' : 'muted'}>{fileStatus(item, t)}
-                  {item.read_at && <> · {rich('documents.admin.reading.files.readAt', { time: () => <ActionTime value={item.read_at ?? ''} /> })}</>}</p>
+                  {item.read_at && <> · {rich(item.status === 'failed' ? 'documents.admin.reading.files.attemptedAt' : 'documents.admin.reading.files.readAt',
+                    { time: () => <ActionTime value={item.read_at ?? ''} /> })}</>}</p>
               </div>
               <button type="button" className="secondary" disabled={action.busy || item.status === 'pending'}
                 aria-label={t('documents.admin.reading.files.readAgainLabel', { name: item.name })} onClick={() => readAgain(item)}>

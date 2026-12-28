@@ -859,6 +859,13 @@ expiry date; waived advisories are listed, as warnings, on every run. Absence of
 a known advisory is not proof of safety and does not replace image scanning or
 deployment review.
 
+The audit temporarily accepts [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+only for `pillow` 13.0.0 on PyPI, until 2027-01-05 00:00 UTC. No patched release
+was available on 2026-12-22. Juntia does not call the affected `ImageMath`
+operations directly. Shared document reading runs in a separate process per file;
+an abnormal exit marks the reading as failed. This limits the impact but does not
+fix Pillow. Update `uv.lock` and remove the waiver when a fixed release is available.
+
 The frontend lock resolves `picomatch` to 4.0.7, affected by GHSA-fc5q-39xc-vjpf
 (a ReDoS through crafted glob patterns), which has no fixed version yet. Only
 Vite and Vitest use it, with the project's own patterns, to build and test the

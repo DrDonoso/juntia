@@ -1,0 +1,14 @@
+{
+  "kind": "improved",
+  "audience": "everyone",
+  "icon": "dashboard",
+  "link": "/",
+  "en": {
+    "title": "Choose a month or year without typing dates",
+    "body": "Select This month or This year in Overview and Transactions. On a phone, the balance and its date come first; open Filters to narrow the figures further."
+  },
+  "es": {
+    "title": "Elige el mes o el año sin escribir fechas",
+    "body": "Selecciona Este mes o Este año en Resumen y Movimientos. En el móvil verás el saldo y su fecha sin desplegar el resto de los filtros."
+  }
+}

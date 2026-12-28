@@ -117,6 +117,7 @@ export const storage: Messages<typeof source> = {
     meter: 'Cuota de documentos usada',
     current: 'Archivos actuales',
     previous: 'Versiones anteriores',
+    recoverable: 'Puedes liberar hasta {size} al revisar las versiones anteriores y los documentos eliminados. No se borra nada automáticamente.',
     deleted: 'Eliminados, sin purgar',
     administrator: 'Subidos por el administrador técnico',
     uploads: 'Subidas en curso',

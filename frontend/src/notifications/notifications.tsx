@@ -11,7 +11,7 @@ import { api, cache } from '../api/client'
 import type { ActionSummaryOut, NotificationOut, NotificationsOut } from '../api/schema.gen'
 import { Icon, type IconName } from '../icons'
 import { dateTimeFormat, relativeTimeFormat, upperCase, useI18n, type Translate } from '../i18n'
-import { useAction } from '../shared'
+import { Notice, monthName, useAction } from '../shared'
 import { usePush, type PushStatus } from './push'
 import './notifications.css'
 
@@ -48,12 +48,6 @@ function useNotificationChange(administrator: boolean) {
     return saved
   }
   return { ...action, change }
-}
-
-/** `2026-11` → "November 2026" / "noviembre de 2026". */
-function monthName(month: string | undefined): string {
-  if (!month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return month ?? ''
-  return dateTimeFormat({ month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`))
 }
 
 /** The day after `day` (`YYYY-MM-DD`); empty when it is not one. */
@@ -153,7 +147,7 @@ const TEXTS: { [K in NotificationOut['kind']]: (item: NotificationOut, t: Transl
 const ICONS: { [K in NotificationOut['kind']]: IconName } = {
   statement_missing: 'alert',
   accounts_ready: 'dashboard',
-  action_changes: 'check',
+  action_changes: 'wrench',
   action_comments: 'message',
   event_changes: 'calendar',
   event_reminder: 'clock',
@@ -192,7 +186,7 @@ function NotificationItem({ item, today, busy, change, leave }: {
   const { title, body } = TEXTS[item.kind](item, t, today)
   const markRead = t('notifications.markRead', { title })
   const dismiss = t('notifications.dismiss', { title })
-  return <li className={item.read ? 'notification-item' : 'notification-item notification-unread'}>
+  return <li className={item.read ? 'notification-item' : 'notification-item notification-unread'} data-warning={item.kind === 'statement_missing' || undefined}>
     <span className="notification-icon" aria-hidden="true"><Icon name={ICONS[item.kind]} size={18} /></span>
     <div className="notification-text">
       {!item.read && <span className="sr-only">{t('notifications.unread')}</span>}
@@ -207,7 +201,7 @@ function NotificationItem({ item, today, busy, change, leave }: {
       {!item.read && <button type="button" className="quiet icon-button" title={markRead} aria-label={markRead} disabled={busy}
         onClick={() => change(`/notifications/${item.id}/read`)}><Icon name="check" size={16} /></button>}
       <button type="button" className="quiet icon-button" title={dismiss} aria-label={dismiss} disabled={busy}
-        onClick={() => change(`/notifications/${item.id}/dismiss`)}><Icon name="close" size={16} /></button>
+        onClick={() => change(`/notifications/${item.id}/dismiss`)}><Icon name="archive" size={16} /></button>
     </div>
   </li>
 }
@@ -232,9 +226,9 @@ export function NotificationBell({ administrator, panel }: { administrator: bool
     const element = panel.panel.current
     if (element && !element.contains(document.activeElement)) element.focus()
   }, [value, panel.panel])
-  if (!value || value.kinds.length === 0) return null
+  if (value ? value.kinds.length === 0 : !query.isFetched) return null
   const { open, setOpen } = panel
-  const unread = value.unread
+  const unread = value?.unread ?? 0
   // The badge counts up to nine; the bell's name says what it shows.
   const badge = unread > BADGE_MAX ? `${BADGE_MAX}+` : String(unread)
   const label = unread > BADGE_MAX
@@ -261,6 +255,7 @@ export function NotificationBell({ administrator, panel }: { administrator: bool
     <button ref={panel.trigger} type="button" className="quiet icon-button notification-button" title={t('notifications.title')}
       aria-label={label} aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => setOpen(!open)}>
       <Icon name="bell" />
+      {query.error && !value && <span className="notification-badge" aria-hidden="true">!</span>}
       {unread > 0 && <span className="notification-badge" aria-hidden="true">{badge}</span>}
     </button>
     {open && <section ref={panel.panel} id={panelId} className="notification-panel" role="dialog" aria-labelledby={titleId} tabIndex={-1}>
@@ -270,17 +265,32 @@ export function NotificationBell({ administrator, panel }: { administrator: bool
           onClick={() => change('/notifications/read-all')}>{t('notifications.markAllRead')}</button>}
       </div>
       {action.notice}
-      {value.items.length > 0
+      {(query.error || !value) && <NotificationError busy={query.isFetching} retry={() => {
+        keepFocus.current = true
+        void query.refetch()
+      }} />}
+      {value && (value.items.length > 0
         ? <ul className="notification-list">
           {value.items.map(item => <NotificationItem key={item.id} item={item} today={value.today} busy={action.busy} change={change} leave={() => leave(item)} />)}
         </ul>
-        : <p className="notification-empty"><Icon name="bell" size={28} />{t('notifications.empty')}</p>}
+        : <p className="notification-empty"><Icon name="bell" size={28} />{t('notifications.empty')}</p>)}
       <div className="notification-panel-footer">
         <Link to="/profile#notifications" onClick={close}>{t('notifications.settingsLink')}</Link>
         {push?.status === 'off' && <button type="button" className="secondary" disabled={push.busy || action.busy}
           onClick={() => void action.run(push.enable)}>{t('notifications.enableHere')}</button>}
       </div>
     </section>}
+  </div>
+}
+
+function NotificationError({ busy, retry }: { busy: boolean; retry: () => void }) {
+  const { t } = useI18n()
+  return <div className="notification-error">
+    <Notice error={!busy}>{busy ? t('common.loading') : t('notifications.loadFailed')}</Notice>
+    <button type="button" className="secondary" disabled={busy} onClick={retry}>
+      <Icon name={busy ? 'spinner' : 'refresh'} className={busy ? 'icon-spin' : undefined} />
+      {t('common.retryLoading')}
+    </button>
   </div>
 }
 
@@ -304,10 +314,10 @@ function DeviceSetting() {
   return <div className="notification-setting">
     <div><span id={`${id}-label`} className="notification-setting-label">{t('notifications.settings.device')}</span>
       <p id={`${id}-description`} className="muted">{on ? t('notifications.settings.deviceOn') : t('notifications.settings.deviceOff')}</p></div>
-    <button type="button" role="switch" className={on ? '' : 'secondary'} aria-checked={on}
+    <button type="button" role="switch" aria-checked={on}
       aria-labelledby={`${id}-label`} aria-describedby={`${id}-description`} disabled={busy}
       onClick={() => void action.run(on ? push.disable : push.enable)}>
-      <Icon name={on ? 'check' : 'close'} />{busy ? t('notifications.settings.working') : on ? t('notifications.settings.on') : t('notifications.settings.off')}
+      {busy ? t('notifications.settings.working') : on ? t('notifications.settings.on') : t('notifications.settings.off')}
     </button>
     {action.notice}
   </div>
@@ -321,15 +331,17 @@ export function NotificationSettings({ administrator }: { administrator: boolean
   const heading = useRef<HTMLHeadingElement>(null)
   const query = useNotifications(administrator)
   const action = useNotificationChange(administrator)
-  const ready = (query.data?.kinds.length ?? 0) > 0
+  const ready = query.data ? query.data.kinds.length > 0 : query.isFetched
   useEffect(() => {
     if (!ready || hash !== '#notifications') return
     heading.current?.scrollIntoView?.({ block: 'start' })
     heading.current?.focus()
   }, [ready, hash])
-  if (!query.data || !ready) return null
+  if (!ready) return null
   return <section id="notifications" className="card notification-settings" aria-labelledby={`${id}-title`}>
     <h2 ref={heading} id={`${id}-title`} tabIndex={-1}>{t('notifications.settings.title')}</h2>
+    {(query.error || !query.data) && <NotificationError busy={query.isFetching} retry={() => void query.refetch()} />}
+    {query.data && <>
     <p className="muted">{t('notifications.settings.intro')}</p>
     <DeviceSetting />
     <h3>{t('notifications.settings.kinds')}</h3>
@@ -337,13 +349,14 @@ export function NotificationSettings({ administrator }: { administrator: boolean
       {query.data.kinds.map(({ kind, enabled }) => <li key={kind} className="notification-setting">
         <div><span id={`${id}-${kind}`} className="notification-setting-label">{t(`notifications.kinds.${kind}.label`)}</span>
           <p id={`${id}-${kind}-description`} className="muted">{t(`notifications.kinds.${kind}.description`)}</p></div>
-        <button type="button" role="switch" className={enabled ? '' : 'secondary'} aria-checked={enabled}
+        <button type="button" role="switch" aria-checked={enabled}
           aria-labelledby={`${id}-${kind}`} aria-describedby={`${id}-${kind}-description`} disabled={action.busy}
           onClick={() => void action.change('/notifications/preferences', 'PATCH', { kind, enabled: !enabled })}>
-          <Icon name={enabled ? 'check' : 'close'} />{enabled ? t('notifications.settings.on') : t('notifications.settings.off')}
+          {enabled ? t('notifications.settings.on') : t('notifications.settings.off')}
         </button>
       </li>)}
     </ul>
     {action.notice}
+    </>}
   </section>
 }

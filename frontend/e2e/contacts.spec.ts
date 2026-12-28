@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { signInAsAdministrator } from './support'
+import { enableMobileDarkMode, signInAsAdministrator } from './support'
 
 const password = 'synthetic contact resident password'
 
@@ -72,7 +72,8 @@ test('contacts are shared, audited, sortable and usable on mobile without financ
     let form = a.getByRole('dialog', { name: 'New contact' })
     await expect(form.getByText(/Visible to the whole community/)).toHaveCount(0)
     await expect(form.getByText(/Optional\. 7 to 15 digits/)).toHaveCount(0)
-    await expect(form.locator('.required-mark')).toHaveCount(3)
+    await expect(form.locator('.required-mark')).toHaveCount(1)
+    await expect(form.getByText('Email or phone: enter at least one.')).toBeVisible()
     await form.getByRole('button', { name: 'Save contact' }).click()
     const nameInput = form.getByRole('textbox', { name: 'Name', exact: true })
     await expect(nameInput).toHaveAttribute('aria-invalid', 'true')
@@ -185,7 +186,7 @@ test('contacts are shared, audited, sortable and usable on mobile without financ
     expect(await b.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     expect((await new AxeBuilder({ page: b }).analyze()).violations).toEqual([])
     await b.screenshot({ path: join('test-results', 'contacts-mobile.png'), fullPage: true })
-    await b.getByRole('button', { name: 'Dark mode' }).click()
+    await enableMobileDarkMode(b)
     expect((await new AxeBuilder({ page: b }).analyze()).violations).toEqual([])
     await b.screenshot({ path: join('test-results', 'contacts-mobile-dark.png'), fullPage: true })
 

@@ -2,6 +2,7 @@
 // settings in My profile, push notifications on this device included.
 export const notifications = {
   title: 'Notifications',
+  loadFailed: 'Notifications could not be loaded.',
   // The bell's name says how many are unread, as its badge shows: above nine, "9+" (`{badge}`).
   bellUnread: { one: 'Notifications: {count} unread', other: 'Notifications: {count} unread' },
   bellUnreadMany: 'Notifications: {badge} unread',

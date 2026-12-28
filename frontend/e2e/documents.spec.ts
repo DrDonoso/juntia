@@ -55,7 +55,7 @@ test.afterEach(async ({ page }) => {
   expect((await page.request.post('/api/admin/test-reset-login-attempts', { headers })).status()).toBe(204)
 })
 
-test('neighbors share folders and files, preview PDFs, follow their history and download them together', async ({ page: admin, browser }) => {
+test('neighbors share folders and files, preview PDFs, follow their history and download them together', async ({ page: admin, browser }, testInfo) => {
   test.skip(Boolean(process.env.E2E_BASE_URL), 'Requires disposable data and the synthetic mailbox')
   test.setTimeout(180_000)
   const errors: string[] = []
@@ -100,9 +100,13 @@ test('neighbors share folders and files, preview PDFs, follow their history and 
     const queue = ana.getByRole('region', { name: 'Uploads' })
     await expect(queue.getByText('Uploaded as “General meeting.pdf”.')).toBeVisible()
     await expect(queue.getByText('Uploaded as “Rules.txt”.')).toBeVisible()
+    await expect(queue.getByRole('link', { name: 'View file: Rules.txt' })).toHaveAttribute('href', /^\/documents\/folders\/\d+\?file=\d+$/)
+    await expect(queue.getByRole('progressbar')).toHaveCount(0)
+    await expect(queue.getByText(/Keep this tab open/)).toHaveCount(0)
     await expect(queue.getByText(/^This type of file is not accepted/)).toBeVisible()
     const folder = ana.getByRole('list', { name: 'Folders and files in Minutes 2026' })
     await expect(folder.getByRole('listitem')).toHaveCount(2)
+    await ana.screenshot({ path: testInfo.outputPath('documents-result.png'), animations: 'disabled' })
     // Text files open in the portal's own viewer.
     await folder.getByRole('link', { name: 'Preview Rules.txt' }).click()
     const viewer = ana.getByRole('dialog', { name: 'Rules.txt' })
@@ -111,6 +115,8 @@ test('neighbors share folders and files, preview PDFs, follow their history and 
     // Like any dialog, a click outside it closes the viewer.
     await ana.mouse.click(5, 5)
     await expect(viewer).toHaveCount(0)
+    await expect(queue.getByText(/Uploaded as/)).toHaveCount(0, { timeout: 8000 })
+    await expect(queue.getByText(/^This type of file is not accepted/)).toBeVisible()
     const previewPath = await folder.getByRole('link', { name: 'Preview General meeting.pdf' }).getAttribute('href')
     expect(previewPath).toMatch(/^\/api\/documents\/versions\/[0-9a-f-]{36}\/preview$/)
     const preview = await ana.request.get(previewPath ?? '')
@@ -120,7 +126,7 @@ test('neighbors share folders and files, preview PDFs, follow their history and 
     expect((await preview.body()).subarray(0, 8).toString()).toBe('%PDF-1.4')
     expect((await new AxeBuilder({ page: ana }).analyze()).violations).toEqual([])
     // Where the browser shows PDFs inside pages (Ana's does; Playwright's headless shell does
-    // not), the eye opens them in the portal's viewer too: a frame of the portal, which keeps the
+    // not), the file link opens them in the portal's viewer too: a frame of the portal, which keeps the
     // session where new tabs lose it.
     const framed = ana.waitForResponse(response => response.url().endsWith(previewPath ?? '') && response.request().resourceType() === 'document')
     await folder.getByRole('link', { name: 'Preview General meeting.pdf' }).click()
@@ -160,7 +166,7 @@ test('neighbors share folders and files, preview PDFs, follow their history and 
     await searchBox.fill('quiet HOURS')
     const byText = ana.getByRole('list', { name: 'Folders and files that contain “quiet HOURS”' })
     await expect(byText.getByRole('listitem')).toHaveCount(1)
-    await expect(byText.getByRole('link', { name: 'Community rules.txt', exact: true })).toBeVisible()
+    await expect(byText.getByRole('link', { name: 'Preview Community rules.txt', exact: true })).toBeVisible()
     await expect(byText.locator('mark')).toHaveText('Quiet hours')
     await expect(byText.getByText('Quiet hours from 22:00 to 08:00.')).toBeVisible()
     expect((await new AxeBuilder({ page: ana }).analyze()).violations).toEqual([])
@@ -198,8 +204,8 @@ test('neighbors share folders and files, preview PDFs, follow their history and 
 
     // A deleted file disappears for everyone until the administrator restores it.
     await choose(ana, 'Community rules.txt', 'Delete')
-    await ana.getByRole('dialog', { name: 'Delete “Community rules.txt”?' }).getByRole('button', { name: 'Delete' }).click()
-    await expect(ana.getByText('“Community rules.txt” deleted.')).toBeVisible()
+    await ana.getByRole('dialog', { name: 'Delete “Community rules.txt”?' }).getByRole('button', { name: 'Move to deleted documents' }).click()
+    await expect(ana.getByText('“Community rules.txt” moved to deleted documents.')).toBeVisible()
     await admin.goto('/admin/deleted-documents')
     const deleted = admin.getByRole('list', { name: 'Deleted documents' })
     await expect(deleted.getByText('Community rules.txt', { exact: true })).toBeVisible()
@@ -209,13 +215,13 @@ test('neighbors share folders and files, preview PDFs, follow their history and 
     await admin.getByRole('dialog', { name: 'Restore “Community rules.txt”?' }).getByRole('button', { name: 'Restore' }).click()
     await expect(admin.getByText('“Community rules.txt” restored.')).toBeVisible()
     await leo.reload()
-    await expect(shared.getByRole('link', { name: 'Community rules.txt', exact: true })).toBeVisible()
+    await expect(shared.getByRole('link', { name: 'Preview Community rules.txt', exact: true })).toBeVisible()
 
     // The administrator follows how the text of the files is read for the search.
     await admin.getByRole('navigation', { name: 'Administration navigation' }).getByRole('link', { name: 'Document reading', exact: true }).click()
     await expect(admin.getByRole('heading', { name: 'Document reading', level: 1 })).toBeVisible()
-    await expect(admin.getByText('2 of 2 files read')).toBeVisible({ timeout: 15_000 })
-    await expect(admin.getByRole('progressbar', { name: 'Files read' })).toHaveAttribute('aria-valuenow', '2')
+    await expect(admin.getByText('2 of 2 files processed')).toBeVisible({ timeout: 15_000 })
+    await expect(admin.getByRole('progressbar', { name: 'Files processed' })).toHaveAttribute('aria-valuenow', '2')
     const reading = admin.getByRole('list', { name: 'Files: Every file' })
     await expect(reading.getByRole('listitem')).toHaveCount(2)
     await expect(reading.getByText('Community rules.txt', { exact: true })).toBeVisible()
@@ -232,8 +238,8 @@ test('neighbors share folders and files, preview PDFs, follow their history and 
     await expect(admin.getByRole('radio', { name: /^Every neighbor/ })).toBeChecked()
     await leo.getByRole('link', { name: 'Minutes 2026', exact: true }).click()
     await choose(leo, 'General meeting.pdf', 'Delete')
-    await leo.getByRole('dialog', { name: 'Delete “General meeting.pdf”?' }).getByRole('button', { name: 'Delete' }).click()
-    await expect(leo.getByText('“General meeting.pdf” deleted.')).toBeVisible()
+    await leo.getByRole('dialog', { name: 'Delete “General meeting.pdf”?' }).getByRole('button', { name: 'Move to deleted documents' }).click()
+    await expect(leo.getByText('“General meeting.pdf” moved to deleted documents.')).toBeVisible()
     await admin.goto('/admin/deleted-documents')
     await admin.getByRole('button', { name: 'Delete permanently: General meeting.pdf' }).click()
     const purge = admin.getByRole('dialog', { name: 'Delete “General meeting.pdf” permanently?' })

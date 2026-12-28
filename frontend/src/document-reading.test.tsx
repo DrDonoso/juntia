@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
@@ -61,8 +61,8 @@ function page() {
 
 test('the page shows how far the reading has come, what is being read and what OCR reads', async () => {
   page()
-  expect(await screen.findByText('3 of 5 files read')).toBeVisible()
-  expect(screen.getByRole('progressbar', { name: 'Files read' })).toHaveAttribute('aria-valuetext', '3 of 5 files read (60%)')
+  expect(await screen.findByText('3 of 5 files processed')).toBeVisible()
+  expect(screen.getByRole('progressbar', { name: 'Files processed' })).toHaveAttribute('aria-valuetext', '3 of 5 files processed (60%)')
   expect(screen.getByText('2 files are waiting to be read.')).toBeVisible()
   expect(screen.getByText(/^Reading now:/)).toHaveTextContent(/^Reading now: Scan 2019\.pdf, since .+\.$/)
   expect(screen.getByText('Read with OCR', { selector: 'dt' }).nextElementSibling).toHaveTextContent('1 file')
@@ -73,9 +73,25 @@ test('the page shows how far the reading has come, what is being read and what O
     'Scan 2019.pdf', 'Broken.pdf', 'Minutes.pdf',
   ])
   expect(list.getByText(/^Being read now/)).toBeVisible()
-  expect(list.getByText(/^Could not be read: it is protected with a password · read$/)).toBeVisible()
+  expect(list.getByText(/^Could not be read: it is protected with a password · last attempt$/)).toBeVisible()
   expect(list.getByText(/^Read · 1,234 characters · OCR of 2 pages · only its beginning · read$/)).toBeVisible()
   expect(list.getByRole('button', { name: 'Read again: Scan 2019.pdf' })).toBeDisabled()
+})
+
+test('a finished batch with a failure points to the affected file instead of announcing success', async () => {
+  summary = {
+    ...summary, reading: null,
+    counts: { ...summary.counts, files: 5, text: 4, partial: 0, pending: 0 },
+  }
+  page()
+  expect(await screen.findByText('5 of 5 files processed')).toBeVisible()
+  expect(screen.queryByText('Every file has been read.')).toBeNull()
+  expect(screen.getByText('1 file could not be read.')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Show failed files' }))
+  expect(screen.getByRole('combobox', { name: 'Show' })).toHaveFocus()
+  await waitFor(() => expect(screen.getByRole('list', { name: 'Files: Could not be read' })).toHaveAttribute('aria-busy', 'false'))
+  expect(screen.getByText('Broken.pdf')).toBeVisible()
+  expect(screen.queryByText('Minutes.pdf')).toBeNull()
 })
 
 test('the administrator reads failed files again, one or all of them, and filters the list', async () => {
@@ -102,7 +118,8 @@ test('without OCR the page says so, and files left for it are counted', async ()
     reading: null,
   }
   page()
-  expect(await screen.findByText('Every file has been read.')).toBeVisible()
+  expect(await screen.findByText('2 of 2 files processed')).toBeVisible()
+  expect(screen.queryByText('Every file has been read.')).toBeNull()
   expect(screen.getByRole('status')).toHaveTextContent(/^OCR is not available on this server.+with its English model/)
   expect(screen.getByText('1 file has scanned pages or a picture that will be read once OCR is available.')).toBeVisible()
   expect(screen.queryByText(/^Reading now/)).toBeNull()

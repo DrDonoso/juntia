@@ -27,6 +27,13 @@ const bankPosition = (id: number) => financeStore().order.get(id)!.position
 const cents = (value: string) => Math.round(Number(value) * 100)
 
 describe('GET /api/transactions', () => {
+  test('a single transaction is read by id, including beyond the first page', async () => {
+    const row = (await page('?page=2')).items[0]
+    expect((await demoRequest('GET', `/api/transactions/${row.id}`)).body).toEqual(row)
+    expect(await demoRequest('GET', '/api/transactions/999999')).toMatchObject({ status: 404, body: { code: 'transaction_not_found' } })
+    expect((await demoRequest('GET', '/api/transactions/0')).status).toBe(422)
+  })
+
   test('pages of 50 in the bank order, newest first, with the API shape', async () => {
     const total = all().length
     const first = await page()

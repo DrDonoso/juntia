@@ -220,7 +220,7 @@ accounts (see [administrators](deployment.md#administrators)).
 | `SMTP_FROM` | empty | Sender mailbox, such as `community@example.com`. A bare address, not `Name <address>`. |
 | `SMTP_TIMEOUT` | `10` | Seconds per SMTP operation, 1 to 60. |
 
-Delivery failures are logged without addresses, tokens or passwords. "Accepted by SMTP" in the
+Delivery failures are logged without addresses, tokens or passwords. "Accepted by the mail server" in the
 administration means the server accepted the message, not that it reached the inbox.
 
 ## Google sign-in

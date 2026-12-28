@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query, Request, UploadFile
+from fastapi import Path as PathParam
 from pydantic import Field
 from sqlalchemy import Select, select, update
 from starlette.concurrency import run_in_threadpool
@@ -181,6 +182,17 @@ async def transaction_list(
     direction: Literal["asc", "desc"] | None = None,
 ) -> TransactionPage:
     return await queries.transaction_page(db, query, page, sort, direction)
+
+
+@reader.get("/transactions/{transaction_id}", response_model=TransactionOut)
+async def transaction_detail(
+    transaction_id: Annotated[int, PathParam(ge=1, le=2147483647)], db: DB,
+) -> TransactionOut:
+    query = queries.transactions(db).where(Transaction.id == transaction_id)
+    result = await queries.transaction_page(db, query, 1, "date", None)
+    if not result.items:
+        raise AppError("transaction_not_found", 404)
+    return result.items[0]
 
 
 @reader.get("/summary", response_model=SummaryOut)

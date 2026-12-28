@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { api, errorMessage } from './api/client'
 import type { CatalogOut, EnrichmentIn, TransactionOut } from './api/schema.gen'
 import { ContactTagPicker, DEFAULT_TAG_COLOR, TagBadge, appendContactTag, normalizeTagName, paletteColor, type ContactTagChoice } from './contact-tags'
@@ -6,6 +7,14 @@ import { Modal, Money, Notice, day, useAction, useCatalog } from './shared'
 import { useI18n } from './i18n'
 
 export type MetadataDraft = { category_id: number | null; merchant: string; tags: ContactTagChoice[]; tagInput: string }
+
+export function useTransaction(id: number) {
+  return useQuery({
+    queryKey: ['transactions', 'item', id],
+    queryFn: ({ signal }) => api<TransactionOut>(`/transactions/${id}`, 'GET', undefined, signal),
+    retry: false, staleTime: 0,
+  })
+}
 
 export function metadataDraft(value: EnrichmentIn): MetadataDraft {
   return {

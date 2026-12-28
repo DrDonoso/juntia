@@ -32,7 +32,9 @@ function FilterLink({ to, current, label, count }: { to: string; current: boolea
 
 function ResultList({ hits, words, zone }: { hits: readonly SearchHit[]; words: readonly string[]; zone: string | undefined }) {
   return <ul className="search-list">{hits.map(hit => <li key={`${hit.kind}:${hit.id}`}>
-    <Link to={hitPath(hit)} className="search-hit"><HitContent hit={hit} words={words} zone={zone} /></Link>
+    <Link to={hitPath(hit)} state={hit.kind === 'transaction' ? { fromSearch: true } : undefined} className="search-hit">
+      <HitContent hit={hit} words={words} zone={zone} />
+    </Link>
   </li>)}</ul>
 }
 

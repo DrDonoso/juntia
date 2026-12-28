@@ -1,0 +1,14 @@
+{
+  "kind": "improved",
+  "audience": "everyone",
+  "icon": "wrench",
+  "link": "/actions",
+  "en": {
+    "title": "Browse one board column at a time on your phone",
+    "body": "In Actions, open Kanban and pick a status to see how many actions are there and read their cards in one list. Use the selector on a card to change its status without dragging."
+  },
+  "es": {
+    "title": "Consulta el tablero en el móvil sin desplazarte de lado",
+    "body": "En Actuaciones, abre Tablero y elige un estado para ver cuántas actuaciones hay y leer sus fichas en una sola lista. Cambia el estado desde la tarjeta sin arrastrarla."
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "kind": "fixed",
+  "audience": "admins",
+  "icon": "file-text",
+  "link": "/admin/document-reading",
+  "en": {
+    "title": "See which files could not be read",
+    "body": "Document reading tells you when a file could not be read, even if there are no more files waiting. Choose “Show failed files” to see just those documents."
+  },
+  "es": {
+    "title": "Identifica los archivos que no se han podido leer",
+    "body": "Lectura de documentos te avisa si algún archivo ha fallado aunque ya no haya otros pendientes. Pulsa «Ver fallos» para ver solo esos documentos."
+  }
+}

@@ -18,8 +18,8 @@ export const shell = {
   signOut: 'Sign out',
   defaultCommunityName: 'Residential community',
   brandTagline: 'COMMUNITY',
-  portalLabel: 'YOUR COMMUNITY',
-  adminLabel: 'ADMINISTRATION',
+  area: 'Workspace',
+  portal: 'Portal',
   navigation: {
     main: 'Main navigation',
     admin: 'Administration navigation',

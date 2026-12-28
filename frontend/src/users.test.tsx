@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { api, cache } from './api/client'
+import { api, ApiError, cache } from './api/client'
 import type { DwellingOut, UserOut } from './api/schema.gen'
 import { setLanguage } from './i18n'
 import { DwellingsPage, UsersPage } from './users'
@@ -78,8 +78,57 @@ test('users default to natural name order with stable ties and non-sortable acti
   const actions = table.getByRole('columnheader', { name: 'Actions' })
   expect(actions).not.toHaveAttribute('aria-sort')
   expect(within(actions).queryByRole('button')).toBeNull()
-  expect(table.getAllByRole('button', { name: /^Delete user / })).toHaveLength(records.length)
+  expect(table.getAllByRole('button', { name: /^More actions for / })).toHaveLength(records.length)
   expect(cache.getQueryData(['admin', 'users'])).toEqual(records)
+})
+
+test('the local name and invitation filters combine with the dwelling without putting an email in the URL', async () => {
+  const user = userEvent.setup()
+  await page('/admin/users?dwelling=1')
+  act(() => cache.setQueryData(['admin', 'users'], [
+    resident(1, { status: 'pending', invitation_status: 'failed' }),
+    resident(2, { status: 'pending', invitation_status: 'expired' }),
+    resident(3, { status: 'pending', invitation_status: 'failed', dwelling_id: 2 }),
+  ]))
+  const search = screen.getByRole('searchbox', { name: 'Name or email' })
+  await user.type(search, 'aine')
+  expectOrder([1, 2])
+  const filter = screen.getByRole('combobox', { name: 'Invitation status' })
+  await user.selectOptions(filter, 'expired')
+  expectOrder([2])
+  await user.selectOptions(filter, 'failed')
+  await user.clear(search)
+  await user.type(search, '1@example.org')
+  expectOrder([1])
+  expect(params().toString()).toBe('dwelling=1')
+  expect(screen.getByRole('button', { name: 'Resend invitation to resident-1@example.org' })).toBeEnabled()
+})
+
+test('a saved account whose mail failed leads to its invitation, not a second create request', async () => {
+  const user = userEvent.setup()
+  const read = vi.mocked(api).getMockImplementation()!
+  const pending = resident(6, { status: 'pending', invitation_status: 'failed' })
+  let created = false
+  vi.mocked(api).mockImplementation(async (url, method, body) => {
+    if (url === '/admin/users' && method === 'POST') {
+      created = true
+      throw new ApiError('smtp_failed', 502)
+    }
+    if (url === '/admin/users' && created) return [...records, pending]
+    return read(url, method, body)
+  })
+  await page('/admin/users?dwelling=2')
+  await user.click(screen.getByRole('button', { name: 'Invite user' }))
+  const editor = within(screen.getByRole('dialog'))
+  await user.type(editor.getByRole('textbox', { name: 'Name' }), 'Neighbor')
+  await user.type(editor.getByRole('textbox', { name: 'Email' }), pending.email)
+  await user.selectOptions(editor.getByRole('combobox', { name: 'Dwelling' }), '1')
+  await user.click(editor.getByRole('button', { name: 'Send invitation' }))
+  await user.click(await screen.findByRole('button', { name: 'View invitation' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expectOrder([6])
+  expect(screen.getByRole('button', { name: `Resend invitation to ${pending.email}` })).toBeEnabled()
+  expect(vi.mocked(api).mock.calls.filter(([, method]) => method === 'POST')).toHaveLength(1)
 })
 
 test.each([

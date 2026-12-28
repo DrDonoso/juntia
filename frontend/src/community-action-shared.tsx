@@ -4,15 +4,15 @@ import { ApiError, api, cache, downloadFile, errorMessage } from './api/client'
 import type { ActionActorOut, ActionLabelOut, ActionLabelPage, ActionOut, ActionSummaryOut, UserAuthOut } from './api/schema.gen'
 import { TagBadge, normalizeTagName, tagColor } from './contact-tags'
 import { PreviewLink } from './file-preview'
-import { formatNumber, t, useI18n } from './i18n'
+import { t, useI18n } from './i18n'
 import { Icon } from './icons'
-import { Notice, authorName, connectionTime, useAction, useFeatures } from './shared'
+import { Notice, authorName, connectionTime, shortDateTime, useAction, useFeatures } from './shared'
 
 export type ActionStatus = ActionSummaryOut['status']
 export const actionStatuses: ActionStatus[] = [
   'detected', 'quoting', 'voting', 'approved', 'ordered', 'in_progress', 'done', 'discarded',
 ]
-export const PDF_BYTES = 20 * 1024 * 1024
+export { PDF_BYTES } from './uploads'
 export const PDF_COUNT = 20
 
 // Translated in the active language; the components that show them re-render on a language switch.
@@ -29,15 +29,6 @@ export function ActionFeatureGate({ children }: { children: ReactNode }) {
     <p>{t('actions.gate.description')}</p>
   </section>
   return children
-}
-
-export function createUploadId(): string {
-  // Unlike randomUUID, getRandomValues also works on the app's HTTP development origins.
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6] & 0x0f) | 0x40
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-  const hex = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('')
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
 }
 
 export function isActionStatus(value: string): value is ActionStatus {
@@ -68,8 +59,8 @@ export function canModerate(author: ActionActorOut, reader?: UserAuthOut): boole
     || author.kind === 'resident' && reader.user_id === author.user_id)
 }
 
-export function ActionTime({ value }: { value: string }) {
-  return <time dateTime={value}>{connectionTime(value)}</time>
+export function ActionTime({ value, compact = false }: { value: string; compact?: boolean }) {
+  return <time dateTime={value} title={compact ? connectionTime(value) : undefined}>{compact ? shortDateTime(value) : connectionTime(value)}</time>
 }
 
 export function Actor({ value }: { value: ActionActorOut }) {
@@ -91,18 +82,22 @@ export function StatusBadge({ status }: { status: ActionStatus }) {
   return <span className={`tag action-status action-status-${status}`}>{t(`actions.status.${status}`)}</span>
 }
 
-export function StatusControl({ item, hideLabel = false }: { item: ActionSummaryOut; hideLabel?: boolean }) {
+export function StatusControl({ item, hideLabel = false, onSaved }: {
+  item: ActionSummaryOut; hideLabel?: boolean; onSaved?: (status: ActionStatus) => void
+}) {
   const { t } = useI18n()
   const operation = useAction(['actions'])
   const stale = operation.failure instanceof ApiError && operation.failure.code === 'action_stale'
-  return <div className="action-status-control">
+  return <div className="action-status-control" aria-busy={operation.busy}>
     <label>{!hideLabel && t('actions.statusControl.label')}<select aria-label={t('actions.statusControl.labelFor', { title: item.title })} value={item.status} disabled={operation.busy} onChange={event => {
       const status = event.target.value
       void operation.run(async () => {
         if (!isActionStatus(status)) throw new ApiError('invalid_request', 422)
         await api(`/actions/items/${item.id}`, 'PATCH', { version: item.version, status })
-      }, t('actions.statusControl.saved'))
+        onSaved?.(status)
+      }, onSaved ? '' : t('actions.statusControl.saved'))
     }}><StatusOptions /></select></label>
+    {operation.busy && <span role="status">{t('common.saving')}</span>}
     {operation.notice}
     {stale && <button type="button" className="secondary" disabled={operation.busy} onClick={() => void operation.run(async () => {
       await cache.invalidateQueries({ queryKey: ['actions'] })
@@ -139,19 +134,6 @@ export function PDFControls({ itemId, id, filename, purgedAt, children }: {
     </div>
     {operation.notice}
   </div>
-}
-
-const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'] as const
-
-/** Sizes in binary units (1 KiB = 1024 B), like the server's MiB settings, in the active language. */
-export function byteSize(size: number): string {
-  let value = size, unit = 0
-  // Compare the rounded value, so 1,048,575 bytes read "1 MiB" rather than "1,024 KiB".
-  while (unit < BYTE_UNITS.length - 1 && Math.round(Math.abs(value) * 100) / 100 >= 1024) {
-    value /= 1024
-    unit++
-  }
-  return `${formatNumber(value, { maximumFractionDigits: unit === 0 ? 0 : 2 })} ${BYTE_UNITS[unit]}`
 }
 
 export type ActionDraft = { title: string; description: string; labels: string[]; status: ActionStatus }

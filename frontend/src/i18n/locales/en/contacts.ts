@@ -67,6 +67,8 @@ export const contacts = {
     title: 'Actions',
   },
   form: {
+    channels: 'Email or phone: enter at least one.',
+    saved: 'Contact saved: {name}.',
     newTitle: 'New contact',
     editTitle: 'Edit contact',
     loadingTags: 'Loading tags…',

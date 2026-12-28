@@ -1,7 +1,7 @@
 # Importing bank statements
 
 Juntia's finances come from the bank's own PDF statements. Only administrators import them, in
-**Finances > Import** (`/admin`, opened with **Administration** in the user menu); residents see the
+**Finances > Import** (`/admin`, opened with **Administration** in the sidebar or user menu); residents see the
 result in **Overview** and **Transactions**, never the original PDFs.
 
 ## Contents
@@ -39,7 +39,7 @@ account's Spanish IBAN in the page header.
 
 ## Importing a statement
 
-1. **Select PDF** uploads the original. Nothing is saved yet: the server reads the document, checks
+1. Use **Select PDF** or drop one statement on the file picker. Nothing is saved yet: the server reads the document, checks
    the IBAN and reconciles the balances. Uploads are refused when they would leave less free space
    than `MIN_FREE_DISK_MB` on the uploads volume (`507 storage_low_space`).
 2. The **Review import** dialog lists every transaction with its date and original description,
@@ -49,6 +49,9 @@ account's Spanish IBAN in the page header.
      classification;
    - **Ambiguous match**: it might be a stored transaction. Choose **It is a different transaction:
      keep it as new** or **Link to existing transaction**; nothing is discarded automatically.
+     Compare each candidate's date, description and amount. **Only unresolved** filters the review
+     to pending decisions, and **Next unresolved match** focuses the next one, even on another
+     page. Your decisions and edits are kept when you change pages or turn the filter off.
 3. Matching [rules](#rules) and, when configured, [AI suggestions](#ai-classification) fill in the
    category, merchant and tags. You can edit any classification.
 4. **Confirm and save the import** stores everything atomically. Closing the dialog before that asks

@@ -8,6 +8,10 @@ globalThis.ResizeObserver = class {
   disconnect() {}
 }
 
+// jsdom exposes the dialog element but not the native open/close methods.
+HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute('open', '') }
+HTMLDialogElement.prototype.close ??= function () { this.removeAttribute('open') }
+
 // Every test starts in English: no stored choice and an English browser. Assert Spanish with
 // `setLanguage('es')` (before rendering, or inside `act` afterwards).
 beforeEach(() => {

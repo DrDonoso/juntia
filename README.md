@@ -97,14 +97,14 @@ describes every part in detail.
 **Administration**
 
 - An administration at `/admin` for imports, rules, users, dwellings, labels and storage, which
-  administrators open from their user menu. Administrators are accounts with the administrator
+  administrators open from the sidebar or their user menu. Administrators are accounts with the administrator
   role: the first person to open a new installation creates the first one, and administrators give
   the role to others.
 - Invitation-only accounts with a password or optional Google sign-in, and email invitations and
   password recovery.
 - Runtime switches for ownership coefficients, Actions, Events and Documents; storage quotas for
   action PDFs, and limits and quotas for shared documents that administrators adjust with
-  sliders in **Settings > Storage**.
+  sliders or exact MiB and GiB values in **Settings > Storage**.
 
 **Languages**
 
@@ -244,8 +244,8 @@ other devices or from the Internet, follow the [deployment guide](docs/deploymen
 
 ### First steps
 
-1. Administrators open the administration with **Administration** in the user menu (the avatar at
-   the top right); it is not linked from the residents' pages. In **Settings > General**, set the
+1. Administrators select **Administration** at the top of the sidebar or in the user menu (the
+   avatar at the top right). In **Settings > General**, set the
    community name. In **Settings > Dwellings**, create the dwellings and, with **Arrange
    dwellings**, lay them out like the building.
 2. In **Settings > Users**, invite the residents, and tick **Administrator** for anyone who should

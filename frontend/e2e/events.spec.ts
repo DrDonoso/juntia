@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { signInAsAdministrator } from './support'
+import { enableMobileDarkMode, signInAsAdministrator } from './support'
 
 test.use({ actionTimeout: 15_000 })
 
@@ -169,7 +169,7 @@ test('shared agenda, action links, personal calendar copies and independent runt
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
     await page.screenshot({ path: testInfo.outputPath('events-mobile.png'), fullPage: true, animations: 'disabled' })
-    await page.getByRole('button', { name: 'Dark mode' }).click()
+    await enableMobileDarkMode(page)
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
     await page.setViewportSize({ width: 1280, height: 900 })
 
@@ -516,7 +516,7 @@ test('a saved all-day event can switch to timed mode without losing its draft', 
   })
 })
 
-for (const height of [900, 1200]) test(`the desktop calendar uses the space above without scrolling its event dialog (${height}px)`, async ({ page }) => {
+for (const height of [900, 1200]) test(`the schedule appears before the description with room for the calendar below (${height}px)`, async ({ page }) => {
   test.skip(Boolean(process.env.E2E_BASE_URL), 'Requires a disposable synthetic application')
   await page.setViewportSize({ width: 1280, height })
   await adminLogin(page)
@@ -528,21 +528,22 @@ for (const height of [900, 1200]) test(`the desktop calendar uses the space abov
   const trigger = input.getByRole('button', { name: 'Open calendar for End', exact: true })
   await trigger.scrollIntoViewIfNeeded()
   const before = await editor.evaluate(element => ({ top: element.scrollTop, height: element.scrollHeight }))
-  const inputTop = await input.evaluate(element => element.getBoundingClientRect().top)
+  const inputBottom = await input.evaluate(element => element.getBoundingClientRect().bottom)
+  expect(await editor.locator('textarea[name="description"]').evaluate(element => element.getBoundingClientRect().top)).toBeGreaterThan(inputBottom)
   await trigger.click()
   const popup = page.locator('.event-calendar-popover')
   await expect(popup).toBeVisible()
-  await expect(popup).toHaveAttribute('data-placement', 'top')
-  expect(await popup.evaluate(element => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(inputTop)
+  await expect(popup).toHaveAttribute('data-placement', 'bottom')
+  expect(await popup.evaluate(element => element.getBoundingClientRect().top)).toBeGreaterThanOrEqual(inputBottom)
   const bounds = await editor.boundingBox()
-  expect(await popup.evaluate(element => element.getBoundingClientRect().top)).toBeGreaterThanOrEqual(bounds!.y)
+  expect(await popup.evaluate(element => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(bounds!.y + bounds!.height)
   expect(await editor.evaluate(element => element.scrollTop)).toBe(before.top)
   expect(await editor.evaluate(element => element.scrollHeight)).toBe(before.height)
   const popupSize = await popup.evaluate(element => ({
     scrollHeight: element.scrollHeight, clientHeight: element.clientHeight,
     maxHeight: getComputedStyle(element).maxHeight, box: element.getBoundingClientRect().toJSON(),
   }))
-  expect(popupSize.scrollHeight, JSON.stringify({ ...popupSize, dialog: bounds, inputTop, before })).toBeLessThanOrEqual(popupSize.clientHeight)
+  expect(popupSize.scrollHeight, JSON.stringify({ ...popupSize, dialog: bounds, inputBottom, before })).toBeLessThanOrEqual(popupSize.clientHeight)
   await page.keyboard.press('Escape')
   await expect(editor).toBeVisible()
 })
@@ -616,7 +617,7 @@ test.describe('event controls follow the selected language', () => {
     await page.keyboard.press('Escape')
     await expect(detail).toHaveCount(0)
     await expect(page).toHaveURL(/\/events$/)
-    await page.getByRole('button', { name: 'Dark mode', exact: true }).click()
+    await enableMobileDarkMode(page)
     await page.goForward()
     await detail.getByRole('button', { name: 'Edit event', exact: true }).click()
     const edit = page.getByRole('dialog', { name: 'Edit event', exact: true })

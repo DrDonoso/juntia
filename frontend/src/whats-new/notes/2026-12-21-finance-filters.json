@@ -1,0 +1,14 @@
+{
+  "kind": "improved",
+  "audience": "everyone",
+  "icon": "dashboard",
+  "link": "/",
+  "en": {
+    "title": "See which figures your filters change",
+    "body": "Overview shows the latest bank balance separately from the totals for your selection. In Overview and Transactions, you can see and remove the extra filters even when the panel is closed."
+  },
+  "es": {
+    "title": "Distingue qué cifras cambian con los filtros",
+    "body": "El Resumen separa el último saldo bancario de los totales de tu selección. En Resumen y Movimientos puedes ver y quitar los filtros adicionales incluso con el panel cerrado."
+  }
+}

@@ -9,7 +9,7 @@ import { eventRange, localInput, shiftDay, useEventConfig } from './event-time'
 import { t, useI18n } from './i18n'
 import { MarkdownText } from './markdown'
 import { MarkdownField } from './markdown-field'
-import { Modal, Notice, Pagination, day, focusFormField, useAction, useFeatures } from './shared'
+import { Modal, Notice, Pagination, RequiredMark, day, focusFormField, useAction, useFeatures } from './shared'
 
 export { eventRange, localInput, shiftDay, useEventConfig }
 
@@ -33,7 +33,7 @@ export function cacheEvent(value: EventOut) {
 export function EventActionLink({ value }: { value: EventSnapshot }) {
   const features = useFeatures()
   return value.action && features.data?.actions && !features.error
-    ? <Link to={`/actions/${value.action.id}`} className="event-action-link"><Icon name="check" size={16} />{value.action.title}</Link>
+    ? <Link to={`/actions/${value.action.id}`} className="event-action-link"><Icon name="wrench" size={16} />{value.action.title}</Link>
     : null
 }
 
@@ -85,6 +85,8 @@ export function useEventLink() {
 export function EventCards({ items, zone, dimPast = false }: { items: EventOccurrenceOut[]; zone: string; dimPast?: boolean }) {
   const { t } = useI18n()
   const eventLink = useEventLink()
+  const today = localInput(new Date().toISOString(), zone).slice(0, 10)
+  const tomorrow = shiftDay(today, 1)
   const groups = new Map<string, EventOccurrenceOut[]>()
   for (const item of items) {
     const key = item.day
@@ -92,7 +94,8 @@ export function EventCards({ items, zone, dimPast = false }: { items: EventOccur
     group.push(item); groups.set(key, group)
   }
   return <div className="event-timeline">{[...groups].map(([date, values]) => <section key={date} className="event-day">
-    <h2><time dateTime={date}>{day(date)}</time></h2>
+    <h2>{date === today ? t('events.cards.today') : date === tomorrow ? t('events.cards.tomorrow') : null}
+      <time dateTime={date}>{day(date)}</time></h2>
     <ol>{values.map(({ event: value, is_continuation, is_last_day, is_past }) => {
       const past = dimPast && is_past
       return <li key={value.id} className={`card event-card${is_continuation ? ' event-continuation' : ''}${past ? ' event-past' : ''}`}>
@@ -341,14 +344,11 @@ export function EventEditor({ value, timezone, initialAction, close, saved }: {
         saved(result)
       })
     }}>
-      <label>{t('events.editor.fields.title')}<input name="title" required maxLength={200} value={draft.title} disabled={busy} {...inputError('title')} onChange={event => setDraft({ ...draft, title: event.target.value })} /></label>
+      <div className="event-title-field">
+        <span><label htmlFor={`${id}-title-input`}>{t('events.editor.fields.title')}</label> <RequiredMark /></span>
+        <input id={`${id}-title-input`} name="title" required maxLength={200} value={draft.title} disabled={busy} {...inputError('title')} onChange={event => setDraft({ ...draft, title: event.target.value })} />
+      </div>
       {fieldError('title')}
-      <MarkdownField label={t('events.editor.fields.description')} scope="events" name="description" rows={4} maxLength={20000}
-        value={draft.description} disabled={busy} invalid={!!errors.description} describedBy={errors.description ? `${id}-description` : undefined}
-        change={update => setDraft(previous => ({ ...previous, description: update(previous.description) }))} onUploadingChange={setUploading} />
-      {fieldError('description')}
-      <label>{t('events.editor.fields.location')}<input name="location" maxLength={200} value={draft.location} disabled={busy} {...inputError('location')} onChange={event => setDraft({ ...draft, location: event.target.value })} /></label>
-      {fieldError('location')}
       <label className="check"><input type="checkbox" checked={draft.all_day} disabled={busy} onChange={event => changeSchedule(changeEventAllDay(draft, event.target.checked))} />{t('events.editor.fields.allDay')}</label>
       <div className="form-grid">{draft.all_day ? <>
         <EventDateField name="starts_on" label={t('events.editor.fields.firstDay')} value={draft.starts_on} today={today}
@@ -369,7 +369,13 @@ export function EventEditor({ value, timezone, initialAction, close, saved }: {
       {['interval', 'starts_at', 'ends_at', 'starts_on', 'ends_on'].map(fieldError)}
       {actions ? <ActionPicker selected={draft.action} disabled={busy} change={action => { setDraft({ ...draft, action }); setLinkChanged(true) }} />
         : <p className="muted">{t('events.editor.actionsUnavailable')}</p>}
-      {fieldError('action_id')}{operation.notice}{refresh.notice}
+      {fieldError('action_id')}
+      <label>{t('events.editor.fields.location')}<input name="location" maxLength={200} value={draft.location} disabled={busy} {...inputError('location')} onChange={event => setDraft({ ...draft, location: event.target.value })} /></label>
+      {fieldError('location')}
+      <MarkdownField label={t('events.editor.fields.description')} scope="events" name="description" rows={4} maxLength={20000}
+        value={draft.description} disabled={busy} invalid={!!errors.description} describedBy={errors.description ? `${id}-description` : undefined}
+        change={update => setDraft(previous => ({ ...previous, description: update(previous.description) }))} onUploadingChange={setUploading} />
+      {fieldError('description')}{operation.notice}{refresh.notice}
       {stale && base && <section className="action-conflict">
         <p>{t('events.editor.stale')}</p>
         <button type="button" className="secondary" disabled={busy} onClick={() => void refresh.run(async () => {

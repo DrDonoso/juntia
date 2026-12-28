@@ -1,0 +1,14 @@
+{
+  "kind": "improved",
+  "audience": "admins",
+  "icon": "upload",
+  "link": "/admin",
+  "en": {
+    "title": "Find pending decisions when importing a statement",
+    "body": "Choose Only unresolved or jump to the next possible match, even on another page. Compare the date, description and amount with the existing transaction before you decide."
+  },
+  "es": {
+    "title": "Encuentra las dudas pendientes al importar un extracto",
+    "body": "Pulsa Solo pendientes o Ir al siguiente para llegar a una coincidencia aunque esté en otra página. Compara la fecha, el concepto y el importe con el movimiento guardado antes de decidir."
+  }
+}

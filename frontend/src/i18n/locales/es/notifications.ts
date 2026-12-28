@@ -3,6 +3,7 @@ import type { notifications as source } from '../en/notifications'
 
 export const notifications: Messages<typeof source> = {
   title: 'Notificaciones',
+  loadFailed: 'No se han podido cargar las notificaciones.',
   bellUnread: { one: 'Notificaciones: {count} sin leer', other: 'Notificaciones: {count} sin leer' },
   bellUnreadMany: 'Notificaciones: {badge} sin leer',
   markAllRead: 'Marcar todas como leídas',
@@ -15,13 +16,13 @@ export const notifications: Messages<typeof source> = {
   kinds: {
     statement_missing: {
       title: 'Falta el extracto de {month}',
-      body: 'Aún no se ha importado: impórtalo en Gastos > Importar.',
+      body: 'Aún no se ha importado: impórtalo en Finanzas > Importar.',
       label: 'Extracto bancario pendiente',
       description: 'Desde el día 1 de cada mes, mientras no se haya importado el extracto del mes anterior.',
     },
     accounts_ready: {
       title: 'Ya están las cuentas de {month}',
-      body: 'Consulta los ingresos y gastos del mes en Gastos > Resumen.',
+      body: 'Consulta los ingresos y gastos del mes en Finanzas > Resumen.',
       label: 'Cuentas del mes',
       description: 'Cuando se importa el extracto del mes que acaba de terminar, con los ingresos y gastos del mes.',
     },

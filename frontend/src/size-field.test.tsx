@@ -69,6 +69,26 @@ test('typing a size moves the slider, and the slider fills in the box', () => {
   expect(screen.getByText('2 GiB')).toBeVisible()
 })
 
+test('switching units is exact; GiB accepts a decimal comma but never rounds partial MiB', async () => {
+  const user = userEvent.setup()
+  render(<Field initial="1" />)
+  const box = screen.getByRole('textbox', { name: 'Largest file' })
+  const unit = screen.getByRole('combobox', { name: 'Unit for Largest file' })
+  await user.selectOptions(unit, 'GiB')
+  expect(box).toHaveValue('0.0009765625')
+  fireEvent.change(box, { target: { value: '0.1' } })
+  expect(screen.getByRole('alert')).toHaveTextContent('whole number of MiB')
+  fireEvent.change(box, { target: { value: '1,5' } })
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(box).toHaveValue('1,5')
+  await user.selectOptions(unit, 'MiB')
+  expect(box).toHaveValue('1536')
+  await user.selectOptions(unit, 'GiB')
+  fireEvent.change(box, { target: { value: '2' } })
+  await user.selectOptions(unit, 'MiB')
+  expect(box).toHaveValue('2048')
+})
+
 test('a size out of range is explained, keeps the slider at the end and can carry a warning when valid', () => {
   render(<Field />)
   const box = screen.getByRole('textbox', { name: 'Largest file' })

@@ -1,0 +1,13 @@
+{
+  "kind": "improved",
+  "audience": "everyone",
+  "icon": "phone",
+  "en": {
+    "title": "Read transactions and actions on your phone",
+    "body": "See the amount next to the transaction or change the status of an action without scrolling sideways. Fields are easier to spot and the controls are easier to tap."
+  },
+  "es": {
+    "title": "Consulta movimientos y actuaciones desde el móvil",
+    "body": "Ya puedes ver el importe de un movimiento o cambiar el estado de una actuación sin desplazarte de lado. Los campos se distinguen mejor y los controles son más fáciles de pulsar."
+  }
+}

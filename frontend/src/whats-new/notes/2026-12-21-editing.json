@@ -1,0 +1,13 @@
+{
+  "kind": "fixed",
+  "audience": "everyone",
+  "icon": "edit",
+  "en": {
+    "title": "Keep your draft if you close a form by mistake",
+    "body": "If you close an action or contact with unsaved changes, you can keep editing without losing what you wrote."
+  },
+  "es": {
+    "title": "Conserva tu borrador si cierras un formulario por error",
+    "body": "Si cierras una actuación o un contacto con cambios sin guardar, puedes seguir editando sin perder lo que habías escrito."
+  }
+}

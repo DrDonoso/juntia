@@ -26,7 +26,7 @@ export const errors: Messages<typeof source> = {
     request_throttled: 'Demasiadas solicitudes. Espera antes de volver a intentarlo.',
     session_changed: 'La sesión ha cambiado. Vuelve a abrir la página.',
     smtp_not_configured: 'El correo no está configurado. La administración debe configurar SMTP en el servidor.',
-    smtp_failed: 'La cuenta se ha guardado, pero no se ha podido confirmar el envío del correo. Cierra este formulario y reenvía la invitación desde Usuarios.',
+    smtp_failed: 'La cuenta se ha guardado, pero no se ha podido confirmar el envío del correo. Puedes reenviar la invitación sin volver a crear la cuenta.',
     invalid_account_link: 'El enlace no es válido, ha caducado o ya se ha utilizado. Solicita uno nuevo.',
     invitation_not_pending: 'Solo se pueden reenviar invitaciones a cuentas pendientes y habilitadas.',
     invitation_superseded: 'La cuenta o la invitación ha cambiado durante el envío. Revisa su estado antes de reenviar.',
