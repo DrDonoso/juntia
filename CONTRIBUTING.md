@@ -164,7 +164,8 @@ TEST_DATABASE_URL=postgresql+asyncpg://postgres:juntia-test@127.0.0.1:5432/junti
 If you change Python or npm dependencies, commit the updated `uv.lock` or
 `frontend/package-lock.json`, and run
 `uv run --no-sync python scripts/audit_dependencies.py`, which checks the locked
-versions against the OSV vulnerability database.
+versions against the OSV vulnerability database. Libraries under the GPL, LGPL,
+AGPL or SSPL are not accepted.
 
 ### Frontend
 

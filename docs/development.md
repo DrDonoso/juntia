@@ -375,8 +375,9 @@ failed `application` check.
   `security-extended` queries on pull requests, pushes to `main`, every Monday and on demand.
   Generated files are excluded (`.github/codeql/codeql-config.yml`).
 - **Dependency review** (`dependency-review.yml`) fails pull requests that add a dependency with a
-  high or critical vulnerability. It covers npm and GitHub Actions; Python is covered by the OSV
-  audit, because the dependency graph does not read `uv.lock`.
+  known vulnerability, moderate or worse, or a library under the GPL, LGPL, AGPL or SSPL, which
+  would put conditions on distributing Juntia. It covers Python, npm and GitHub Actions, but only
+  what the pull request changes; the [OSV audit](#dependencies) checks every locked package.
 - **Dependabot** (`.github/dependabot.yml`) proposes updates every Monday, after a 10-day cooldown,
   for uv, npm, GitHub Actions, the Dockerfile and the Compose files. Minor and patch updates are
   grouped per ecosystem; packages that must move together share a group; PostgreSQL major versions
