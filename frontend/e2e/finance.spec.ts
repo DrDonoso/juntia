@@ -129,7 +129,7 @@ test('reader, account binding, imports, rules, administration and responsive acc
   expect((await page.request.get('/icons/apple-touch-icon.png')).ok()).toBe(true)
   expect((await page.request.get('/analytics')).status()).toBe(404)
   expect((await page.request.get('/statements')).status()).toBe(404)
-  await expect(page.locator('.sidebar-foot')).toHaveCount(0)
+  await expect(page.locator('.sidebar').getByRole('button', { name: /See what's new/ })).toBeInViewport()
   await expect(page.locator('header.topbar')).not.toContainText('Dark mode')
   for (const route of ['/', '/transactions', '/admin/catalog', '/admin/statements', '/admin/general', '/admin/storage', '/admin/cleanup']) {
     await page.goto(route)

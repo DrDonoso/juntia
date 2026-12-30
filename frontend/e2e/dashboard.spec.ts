@@ -37,6 +37,7 @@ async function mockDashboard(page: Page) {
     if (path === '/whats-new') return json({ seen: null })
     if (path === '/whats-new/seen') return json({ seen: [] })
     if (path === '/version') return json({ version: 'development', build_date: '' })
+    if (path === '/version/status') return json({ version: '0.1.0', latest: null, status: 'local' })
     if (path === '/catalog/categories') return json([{ id: 5, name: 'Cleaning', color: '#08735a' }])
     if (path === '/catalog/tags') return json([{ id: 1, name: 'Recurring', color: '#64748b' }, { id: 2, name: 'Direct debit', color: '#64748b' }])
     if (path === '/summary') { requests.summaries.push(url); return json(summary) }

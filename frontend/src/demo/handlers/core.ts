@@ -7,7 +7,7 @@
  * The demo always has accounts, so the setup that creates the first administrator of a new
  * installation is never available.
  */
-import type { FeatureFlagsOut, SetupOut, VersionOut, WhatsNewOut } from '../../api/schema.gen'
+import type { FeatureFlagsOut, SetupOut, VersionOut, VersionStatusOut, WhatsNewOut } from '../../api/schema.gen'
 import {
   DemoApiError, NOTE_ID, http, nowIso, parseBody, readJson, readerSession, residentAuth, route, signInResident, signOutResident,
   type HttpHandler,
@@ -48,6 +48,10 @@ export const coreHandlers: HttpHandler[] = [
   http.get('/api/features', route('public', () => featureFlags())),
   http.get('/api/settings/general', route('public', () => ({ ...coreStore().general }))),
   http.get('/api/version', route('public', (): VersionOut => ({ version: 'demo', build_date: __DEMO_BUILD_DATE__ }))),
+  http.get('/api/version/status', route('session', (): VersionStatusOut => {
+    const version = __DEMO_BUILD_DATE__.replaceAll('-', '')
+    return { version, latest: version, status: 'current' }
+  })),
   http.get('/api/account', route('session', () => {
     const { account } = coreStore()
     return account && { ...account }

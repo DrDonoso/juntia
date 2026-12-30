@@ -8332,6 +8332,43 @@
         "title": "VersionOut",
         "type": "object"
       },
+      "VersionStatusOut": {
+        "additionalProperties": false,
+        "properties": {
+          "latest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest"
+          },
+          "status": {
+            "enum": [
+              "current",
+              "available",
+              "local",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "latest",
+          "status"
+        ],
+        "title": "VersionStatusOut",
+        "type": "object"
+      },
       "WhatsNewOut": {
         "additionalProperties": false,
         "properties": {
@@ -16071,6 +16108,24 @@
           }
         },
         "summary": "Version"
+      }
+    },
+    "/api/version/status": {
+      "get": {
+        "operationId": "version_status_api_version_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Version Status"
       }
     },
     "/api/whats-new": {

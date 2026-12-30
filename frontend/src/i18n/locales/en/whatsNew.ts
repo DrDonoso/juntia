@@ -1,7 +1,19 @@
 // What's new (src/whats-new): the dialog that tells each person what changed since their last visit,
-// and the list of every note from the user menu. Each note's own texts live in its JSON file.
+// and the history opened from the version button. Each note's texts live in its JSON file.
 export const whatsNew = {
   title: "What's new",
+  version: 'Version {version}',
+  localVersion: 'Version {version} (local)',
+  loadingVersion: 'Version …',
+  unknownVersion: 'Version unknown',
+  open: "{status} · See what's new",
+  status: {
+    checking: 'Checking for updates…',
+    current: 'Up to date',
+    available: 'Available: {latest}',
+    local: 'Local build, not checked for updates',
+    unknown: 'Could not check the latest version',
+  },
   intro: "Here's what's new since you last came in.",
   allIntro: 'Everything new in the portal, newest first.',
   empty: 'Nothing new yet.',

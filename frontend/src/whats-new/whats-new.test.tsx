@@ -1,11 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cache, signedOut } from '../api/client'
-import type { WhatsNewOut, WhatsNewSeenIn } from '../api/schema.gen'
+import type { VersionStatusOut, WhatsNewOut, WhatsNewSeenIn } from '../api/schema.gen'
 import { LoginNoticeProvider } from '../auth'
 import { I18nRoot, setLanguage } from '../i18n'
 import { Shell as AppShell } from '../main'
@@ -42,6 +41,7 @@ const { showModal, close } = HTMLDialogElement.prototype
 
 /** The notes read so far, as answered by the API (or a pending answer); what each save sent. */
 let seen: WhatsNewOut | (() => Promise<Response>)
+let release: VersionStatusOut | (() => Promise<Response>)
 let saved: string[][]
 let saveFails: boolean
 
@@ -57,9 +57,12 @@ beforeEach(() => {
   cache.clear()
   cache.setDefaultOptions({ queries: { retry: false } })
   seen = { seen: [] }
+  release = { version: '20261212', latest: '20261212', status: 'current' }
   saved = []
   saveFails = false
   vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
+    if (input === '/api/version') return Response.json({ version: '20261212', build_date: '' })
+    if (input === '/api/version/status') return typeof release === 'function' ? release() : Response.json(release)
     if (input === '/api/whats-new' && (init?.method ?? 'GET') === 'GET') {
       return typeof seen === 'function' ? seen() : Response.json(seen)
     }
@@ -77,19 +80,9 @@ function Page() {
   return <p>Page {useLocation().pathname}</p>
 }
 
-/** The shell's part: the user menu opens the list of every note. */
-function Shell({ administrator }: { administrator: boolean }) {
-  const [open, setOpen] = useState(false)
-  return <>
-    <Page />
-    <button type="button" onClick={() => setOpen(true)}>Open every note</button>
-    <WhatsNew administrator={administrator} allOpen={open} onAllOpenChange={setOpen} />
-  </>
-}
-
 function renderWhatsNew({ administrator = false } = {}) {
   return render(<QueryClientProvider client={cache}><MemoryRouter initialEntries={['/']}>
-    <Routes><Route path="*" element={<Shell administrator={administrator} />} /></Routes>
+    <Routes><Route path="*" element={<><Page /><WhatsNew administrator={administrator} /></>} /></Routes>
   </MemoryRouter></QueryClientProvider>)
 }
 
@@ -109,9 +102,11 @@ describe("what's new", () => {
 
   it('tells what is new since the last visit, new things first, and marks it all as read once closed', async () => {
     seen = { seen: ['2026-11-17-whats-new'] }
+    release = { version: '20261212', latest: '20261212.02', status: 'available' }
     const user = userEvent.setup()
     renderWhatsNew()
     const dialog = await screen.findByRole('dialog', { name: "What's new" })
+    expect(await within(dialog).findByText('Version 20261212 · Available: 20261212.02')).toBeVisible()
     expect(within(dialog).getByText("Here's what's new since you last came in.")).toBeInTheDocument()
     // Someone who is not an administrator never sees the administrators' note.
     expect(titles(dialog)).toEqual(['Title 2026-12-20-folders', 'Title 2026-12-05-search', 'Title 2026-11-30-uploads'])
@@ -124,6 +119,11 @@ describe("what's new", () => {
     expect(news()).not.toBeInTheDocument()
     // Every unread note counts as read, the administrators' one too.
     await waitFor(() => expect(saved).toEqual([except('2026-11-17-whats-new')]))
+    const version = screen.getByRole('button', { name: /Available: 20261212\.02/ })
+    expect(version).toHaveTextContent('Version 20261212')
+    await user.click(version)
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(saved).toHaveLength(1)
   })
 
   it("shows administrators their own notes, and a note's link takes them there", async () => {
@@ -158,14 +158,43 @@ describe("what's new", () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('lists every note by month from the user menu, administrators included', async () => {
+  it('opens the history while the check is pending and updates it in place', async () => {
+    seen = { seen: ALL_IDS }
+    let answer: (response: Response) => void = () => undefined
+    release = () => new Promise<Response>(resolve => { answer = resolve })
+    const user = userEvent.setup()
+    renderWhatsNew()
+    const button = await screen.findByRole('button', { name: "Version 20261212 · Checking for updates… · See what's new" })
+    await user.click(button)
+    const dialog = screen.getByRole('dialog', { name: "What's new" })
+    expect(titles(dialog, 4)).toHaveLength(4)
+    await act(async () => answer(Response.json({ version: '20261212', latest: '20261213', status: 'available' })))
+    expect(await within(dialog).findByText('Version 20261212 · Available: 20261213')).toBeVisible()
+    expect(button).toHaveAttribute('title', "Available: 20261213 · See what's new")
+    expect(button).toHaveTextContent(/^Version 20261212$/)
+    expect(saved).toEqual([])
+  })
+
+  it('keeps the installed tag and the history when the update check fails', async () => {
+    seen = { seen: ALL_IDS }
+    release = async () => new Response(null, { status: 503 })
+    const user = userEvent.setup()
+    renderWhatsNew()
+    const button = await screen.findByRole('button', { name: "Version 20261212 · Could not check the latest version · See what's new" })
+    expect(news()).not.toBeInTheDocument()
+    await user.click(button)
+    expect(news()).toHaveTextContent('Version 20261212 · Could not check the latest version')
+    expect(screen.getByText('December 2026')).toBeVisible()
+  })
+
+  it('lists every note by month from the version button, administrators included', async () => {
     seen = { seen: ALL_IDS }
     const user = userEvent.setup()
     renderWhatsNew({ administrator: true })
     await waitFor(() => expect(cache.getQueryData(['whats-new'])).toEqual({ seen: ALL_IDS }))
     expect(news()).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Open every note' }))
+    await user.click(screen.getByRole('button', { name: /See what's new/ }))
     const dialog = await screen.findByRole('dialog', { name: "What's new" })
     expect(within(dialog).getByText('Everything new in the portal, newest first.')).toBeInTheDocument()
     expect(titles(dialog)).toEqual(['December 2026', 'November 2026'])
@@ -178,6 +207,7 @@ describe("what's new", () => {
     ])
     act(() => setLanguage('es'))
     expect(titles(screen.getByRole('dialog', { name: 'Novedades' }))).toEqual(['Diciembre de 2026', 'Noviembre de 2026'])
+    expect(screen.getByText('Versión 20261212 · Al día')).toBeVisible()
 
     await user.click(within(screen.getByRole('dialog', { name: 'Novedades' })).getByRole('button', { name: 'Cerrar' }))
     expect(screen.queryByRole('dialog', { name: 'Novedades' })).not.toBeInTheDocument()
@@ -189,7 +219,7 @@ describe("what's new", () => {
     seen = () => new Promise<Response>(resolve => { answer = resolve })
     const user = userEvent.setup()
     renderWhatsNew()
-    await user.click(screen.getByRole('button', { name: 'Open every note' }))
+    await user.click(screen.getByRole('button', { name: /See what's new/ }))
     const dialog = await screen.findByRole('dialog', { name: "What's new" })
     expect(within(dialog).queryByText('Administrators only')).not.toBeInTheDocument()
     expect(titles(dialog, 4)).toHaveLength(4)
@@ -207,7 +237,7 @@ describe("what's new", () => {
     const user = userEvent.setup()
     const notes = Array.from({ length: NEWS_SHOWN + 2 }, (_, index) => note(`2026-12-${String(index + 1).padStart(2, '0')}-n`, 'new'))
     const onClose = vi.fn()
-    render(<MemoryRouter><NewsDialog notes={notes} close={onClose} /></MemoryRouter>)
+    render(<MemoryRouter><NewsDialog notes={notes} version="Versión 20261212 · Al día" close={onClose} /></MemoryRouter>)
     const dialog = screen.getByRole('dialog', { name: 'Novedades' })
     expect(titles(dialog)).toEqual(notes.slice(0, NEWS_SHOWN).map(item => `Título ${item.id}`))
 
@@ -222,7 +252,7 @@ describe("what's new", () => {
 })
 
 describe("what's new in the app's shell", () => {
-  it('opens the list of every note from the user menu, and gives the focus back to the menu button', async () => {
+  it('opens the history only from the sidebar and returns focus to the version button', async () => {
     seen = { seen: ALL_IDS }
     vi.stubGlobal('matchMedia', (media: string) => ({ media, matches: false, addEventListener() {}, removeEventListener() {} }))
     cache.setQueryData(['reader-auth'], {
@@ -240,13 +270,18 @@ describe("what's new in the app's shell", () => {
 
     const avatar = screen.getByRole('button', { name: /^User menu/ })
     await user.click(avatar)
-    await user.click(within(screen.getByRole('navigation', { name: 'User options' })).getByRole('button', { name: "What's new" }))
+    expect(within(screen.getByRole('navigation', { name: 'User options' })).queryByRole('button', { name: /what's new/i })).toBeNull()
+    await user.click(avatar)
+    const version = await screen.findByRole('button', { name: "Version 20261212 · Up to date · See what's new" })
+    expect(version.closest('#site-navigation')).not.toBeNull()
+    expect(version).toHaveAttribute('aria-haspopup', 'dialog')
+    await user.click(version)
     const dialog = await screen.findByRole('dialog', { name: "What's new" })
     // Every note but the administrators' one.
     expect(titles(dialog, 4)).toHaveLength(4)
     await user.click(within(dialog).getByRole('button', { name: 'Close' }))
     expect(news()).not.toBeInTheDocument()
-    expect(avatar).toHaveFocus()
+    expect(version).toHaveFocus()
     expect(saved).toEqual([])
   })
 })

@@ -1,5 +1,37 @@
 /* What's new (src/whats-new): loaded with its own chunk, after the page. */
 
+.sidebar .whats-new-trigger {
+  flex: none;
+  margin-top: auto;
+  min-height: 44px;
+  font-size: var(--text-xs);
+  color: #afcadf;
+  overflow-wrap: anywhere;
+}
+
+.sidebar .whats-new-trigger:hover {
+  background: #ffffff14;
+  color: white;
+}
+
+.whats-new-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #96949d;
+}
+
+.whats-new-dot[data-status="current"] { background: #239456; }
+.whats-new-dot[data-status="available"] { background: #e57a15; }
+
+.whats-new-version {
+  margin: 0 0 var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
 .whats-new-intro {
   margin: 0 0 var(--space-4);
   color: var(--text-muted);
@@ -135,6 +167,7 @@
 
 /* Without background colours the badges and the icon circles keep an outline. */
 @media (forced-colors: active) {
+  .whats-new-dot,
   .whats-new-icon,
   .whats-new-kind,
   .whats-new-audience {

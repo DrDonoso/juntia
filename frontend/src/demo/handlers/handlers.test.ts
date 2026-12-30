@@ -177,6 +177,14 @@ describe('branding, features, version, account and health', () => {
     expect((await demoRequest('GET', '/health')).body).toEqual({ status: 'ok' })
   })
 
+  test('simulates an up-to-date release for signed-in accounts only', async () => {
+    const version = __DEMO_BUILD_DATE__.replaceAll('-', '')
+    expect((await demoRequest('GET', '/api/version/status')).body).toEqual({ version, latest: version, status: 'current' })
+    await demoRequest('POST', '/api/auth/logout')
+    expect(await demoRequest('GET', '/api/version/status')).toMatchObject({ status: 401 })
+    expect(await demoRequest('GET', '/api/version')).toMatchObject({ status: 200 })
+  })
+
   test('the bank account needs a session', async () => {
     expect(await demoRequest('GET', '/api/account')).toMatchObject({
       status: 200, body: { iban: 'ES3099990001230123456789', name: 'Community account' },

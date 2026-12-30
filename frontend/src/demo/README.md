@@ -193,7 +193,9 @@ Every operation of `src/api/openapi.json` belongs to exactly one module (`{x}` i
 - **core** (`handlers/core.ts`): `GET /api/auth/session`, `POST /api/auth/login`,
   `POST /api/auth/logout`, `GET|POST /api/auth/setup` (never available: `{"available": false}`, and
   a valid account is refused with 409 `setup_unavailable`), `GET /api/features`,
-  `GET /api/settings/general`, `GET /api/version`, `GET /api/account`, `GET /health`.
+  `GET /api/settings/general`, `GET /api/version`, `GET /api/version/status` (signed in, simulates
+  an up-to-date release using the demo build date), `GET /api/whats-new`, `POST /api/whats-new/seen`,
+  `GET /api/account`, `GET /health`.
 - **finance**: `GET /api/transactions`, `GET /api/transactions/{transaction_id}`, `GET /api/summary`, `GET /api/catalog/{kind}`,
   `PATCH /api/admin/account`, `POST /api/admin/catalog/{kind}`,
   `PATCH|DELETE /api/admin/catalog/{kind}/{item_id}`, `GET|POST /api/admin/rules`,

@@ -32,6 +32,7 @@ async function mockImport(page: Page, { count = 62, initialAccount = false, fail
     if (path === '/settings/general') return json({ community_name: 'Synthetic community' })
     if (path === '/features') return json({ actions: true, coefficient: true, events: false, documents: false, google_login: false })
     if (path === '/version') return json({ version: 'development', build_date: '' })
+    if (path === '/version/status') return json({ version: '0.1.0', latest: null, status: 'local' })
     // What's new, as for a new account: nothing to show, and every note is marked as read.
     if (path === '/whats-new') return json({ seen: null })
     if (path === '/whats-new/seen') return json({ seen: [] })

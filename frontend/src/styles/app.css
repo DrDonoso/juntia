@@ -231,12 +231,12 @@ details > div { margin: 8px 0; }
 .area-switch > * { flex: auto; display: grid; place-items: center; min-height: 44px; border-radius: 7px; color: #e4f1ff; font-size: var(--text-sm); font-weight: 550; }
 .area-switch span { color: var(--rail); background: var(--rail-accent); font-weight: 700; }
 .area-switch a:hover { text-decoration: underline; }
-.sidebar nav { display: grid; gap: 22px; padding: 4px; }
+.sidebar nav { display: grid; gap: 22px; padding: 4px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .nav-group { min-width: 0; }
 .nav-group-label { display: block; margin: 0 12px 6px; font-size: var(--text-xs); color: #afcadf; font-weight: 650; text-transform: uppercase; letter-spacing: .09em; }
 summary.nav-group-label { display: list-item; padding: 12px 0; margin-bottom: 0; min-height: 44px; }
 .nav-group-links { display: grid; gap: 4px; }
-.sidebar nav a { display: flex; align-items: center; gap: 11px; padding: 11px 12px; color: inherit; font-size: var(--text-base); border-radius: 8px; font-weight: 500; scroll-margin-top: 64px; }
+.sidebar nav a { display: flex; align-items: center; gap: 11px; padding: 11px 12px; color: inherit; font-size: var(--text-base); border-radius: 8px; font-weight: 500; }
 .sidebar nav a:hover { background: #ffffff14; }
 .sidebar nav a.active { color: white; background: var(--rail-active); font-weight: 700; box-shadow: inset 4px 0 var(--rail-accent); }
 .sidebar nav a.active .icon { color: var(--rail-accent); }

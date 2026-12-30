@@ -114,7 +114,8 @@ describes every part in detail.
 **What's new**
 
 - After an update, everyone is told once, in plain words and in their language, what changed for
-  them since their last visit; the avatar menu keeps the list.
+  them since their last visit. Select the version at the bottom of the sidebar to read the history.
+  The dot beside it shows whether Juntia is up to date.
 
 **Notifications**
 
