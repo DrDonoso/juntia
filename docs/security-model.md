@@ -223,8 +223,10 @@ Email links use only the first normalized origin in `PUBLIC_ORIGIN`, carry token
 are removed from the browser address bar when opened. Do not add third-party
 analytics to these screens. Tokens and passwords must not enter logs, browser
 storage, screenshots, or monitoring payloads. Preserve the no-referrer policy.
-Only branding, feature availability, assets, health/version, the first-run setup
-status and account-access flows remain public.
+Only branding, feature availability, assets, health, the installed version (`/api/version`),
+the first-run setup status and account-access flows remain public. The separate
+[release check](deployment.md#releases-and-image-tags) requires a session. Only the server
+contacts the fixed GitHub Releases endpoint, without forwarding cookies or account data.
 Protect backups containing account emails and password hashes; rotating
 `AUTH_SECRET` also invalidates restored sessions and account links.
 

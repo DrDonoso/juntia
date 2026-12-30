@@ -77,7 +77,7 @@ language.
   outside closes it.
 - The avatar at the top right opens the user menu: for administrators, **Administration** on the
   community pages or **Community portal** on the administration pages; then **My profile**,
-  **What's new**, the **Language** selector and **Sign out**. Next to it are the **Hide amounts**
+  the **Language** selector and **Sign out**. Next to it are the **Hide amounts**
   button (on financial and search pages) and, on desktop, the light and dark theme button.
   On a phone, switch themes inside the user menu. The navigation and the avatar menu
   work with the keyboard and return the focus when closed with Escape.
@@ -170,9 +170,13 @@ order as the box:
   when it has a place in the app. Closing it counts the notes as read, on every device.
 - Accounts that have just joined start with nothing to catch up on, and only administrators see the
   notes about the administration pages.
-- **What's new** in the avatar menu lists every note again, by month.
-- The notes ship with each version (nothing is fetched from outside the server); the server only
-  keeps which ones each account has read.
+- Select the installed **Version** at the bottom of the sidebar to read every note again, by month.
+  On a phone, open the navigation menu first. Closing the history returns you to the menu.
+- The dot beside the version is green when Juntia is up to date, orange when a newer release is
+  available and grey while checking, on local builds or when the check fails. Open **What's new**
+  to read the status and the number of any newer release. The dot does not count unread notes.
+- The notes ship with Juntia and the server keeps track of which ones each account has read.
+  The separate [update check](deployment.md#releases-and-image-tags) never blocks reading them.
 
 ## Notifications
 

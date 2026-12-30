@@ -1,0 +1,13 @@
+{
+  "kind": "improved",
+  "audience": "everyone",
+  "icon": "sparkles",
+  "en": {
+    "title": "Find what's new at the bottom of the menu",
+    "body": "Tap the version at the bottom of the menu on the left to read past announcements. A green dot means Juntia is up to date, orange means an update is available and grey means the status isn't known yet."
+  },
+  "es": {
+    "title": "Consulta las novedades al pie del menú",
+    "body": "Pulsa la versión al final del menú de la izquierda para volver a leer las novedades. El punto verde indica que Juntia está al día, el naranja que hay una actualización y el gris que aún no se sabe."
+  }
+}

@@ -46,6 +46,7 @@ deployment relies on are explained in the [security model](security-model.md).
 - Optional: an SMTP account (needed to invite residents and recover passwords), a Google OAuth web
   client, and an OpenAI-compatible API. Push notifications on phones and computers need HTTPS and
   outbound HTTPS to the browsers' push services ([push notifications](configuration.md#push-notifications)).
+  The [update indicator](#releases-and-image-tags) needs outbound HTTPS to `api.github.com`.
 
 ## Installing
 
@@ -373,6 +374,12 @@ generated list of changes. `/api/version` returns the tag and build date of the 
 release image is built from scratch, without a build cache, by a job that only runs on `main` and is
 the only place holding the Docker Hub credentials (a GitHub environment named `release`). Nothing
 deploys automatically: you choose when to update.
+
+For signed-in users, `/api/version/status` compares the installed tag with the latest public
+GitHub release of `DrDonoso/juntia`. The server sends no community, account or installed version
+data. Each process shares the result for an hour, or five minutes if the check fails. Local
+builds and unrecognised tags skip the check. If GitHub is unreachable the dot stays grey;
+the portal, the bundled notes and the public `/api/version` still work.
 
 Pin `IMAGE_TAG` to a CalVer tag in production. `latest` is convenient for trying Juntia out, but it
 is not a rollback reference.

@@ -253,8 +253,8 @@ visitor creates the administration account.
 ## What's new notes
 
 A change people will notice comes with a note in the same pull request: the next time each person
-opens Juntia, a window (**What's new**) tells them what changed since they last looked, once, and
-the user menu keeps every note. Accounts opening Juntia for the first time start with nothing to
+opens Juntia, a window (**What's new**) tells them what changed since they last looked, once.
+The version button at the bottom of the sidebar opens the history. New accounts start with nothing to
 catch up on. A note is a JSON file in `frontend/src/whats-new/notes/` named
 `YYYY-MM-DD-short-name.json` (the day it is written; lower-case letters, digits and hyphens):
 

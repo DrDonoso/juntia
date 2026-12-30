@@ -106,7 +106,6 @@ export function Shell() {
   const [compactNavigation, setCompactNavigation] = useState(() => window.matchMedia(compactNavigationQuery).matches)
   const [desktopCollapsed, setDesktopCollapsed] = useState(storedSidebarCollapsed)
   const [openMenu, setOpenMenu] = useState<'navigation' | 'user' | 'search' | 'notifications' | null>(null)
-  const [whatsNewOpen, setWhatsNewOpen] = useState(false)
   const sidebar = useRef<HTMLElement>(null), navigationButton = useRef<HTMLButtonElement>(null)
   const userMenu = useRef<HTMLElement>(null), userButton = useRef<HTMLButtonElement>(null)
   const searchPanel = useRef<HTMLDivElement>(null), searchButton = useRef<HTMLButtonElement>(null)
@@ -151,11 +150,14 @@ export function Shell() {
     } as const
     const [panel, trigger, first] = menus[openMenu]
     panel?.querySelector<HTMLElement>(first)?.focus()
+    // The version button opens a modal above the mobile navigation, not in place of it.
+    const readingNews = () => openMenu === 'navigation' && document.querySelector('dialog.whats-new[open]')
     function dismiss(event: PointerEvent | FocusEvent) {
+      if (readingNews()) return
       if (event.target instanceof Node && !panel?.contains(event.target) && !trigger?.contains(event.target)) setOpenMenu(null)
     }
     function escape(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || readingNews()) return
       event.preventDefault()
       setOpenMenu(null)
       trigger?.focus()
@@ -238,10 +240,6 @@ export function Shell() {
               : <Link to="/admin" onClick={closeMenu}>{t('shell.administration')}</Link>)}
             <NavLink to="/profile" onClick={closeMenu}>{t('shell.myProfile')}</NavLink>
             {menuTheme && themeButton}
-            <button type="button" className="quiet" onClick={() => {
-              setOpenMenu(null)
-              setWhatsNewOpen(true)
-            }}>{t('shell.whatsNew')}</button>
             <LanguageSelect className="user-menu-language" />
             <button type="button" className="quiet sign-out" disabled={action.busy} onClick={logout}>{t('shell.signOut')}</button>
           </nav>
@@ -295,6 +293,9 @@ export function Shell() {
           <NavLink to="/contacts"><Icon name="addressBook" />{t('shell.links.contacts')}</NavLink>
         </NavigationGroup>
       </nav>}
+      {showAccountControls && <Suspense fallback={null}>
+        <WhatsNew key={reader.data?.user_id} administrator={administrator} />
+      </Suspense>}
     </aside>
     <div className={`workspace${desktopCollapsed ? ' desktop-collapsed' : ''}`} data-private-values={privateValues || undefined}>
       <main id="content" tabIndex={-1}>
@@ -304,10 +305,6 @@ export function Shell() {
       </main>
       <footer className="app-footer">{footer}</footer>
     </div>
-    {signedIn && <Suspense fallback={null}>
-      <WhatsNew key={reader.data?.user_id} administrator={administrator}
-        allOpen={whatsNewOpen} onAllOpenChange={setWhatsNewOpen} restoreFocusRef={userButton} />
-    </Suspense>}
   </PrivacyContext></PushProvider>
 }
 /** The administration: for signed-in administrators; anyone else finds no such page. */

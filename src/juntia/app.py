@@ -37,6 +37,7 @@ from .db import State, User
 from .errors import AppError
 from .imports import clean_expired
 from .middleware import SecurityMiddleware
+from .releases import ReleaseChecker, VersionStatusOut
 from .texts import ServerLanguage, texts
 
 log = logging.getLogger(__name__)
@@ -90,6 +91,7 @@ def create_app(
         engine = create_async_engine(current.database_url, pool_pre_ping=True, hide_parameters=True)
         application.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         application.state.google_provider = google_auth.GoogleProvider(current)
+        application.state.releases = ReleaseChecker()
         reader = document_index.DocumentReader(application.state.sessions, current)
         application.state.document_reader = reader
         application.state.notifier = push.Notifier(application.state.sessions, current)
@@ -195,6 +197,18 @@ def create_app(
     async def version(request: Request) -> VersionOut:
         current = auth.settings(request)
         return VersionOut(version=current.image_tag, build_date=current.build_date)
+
+    @application.get("/api/version/status", response_model=VersionStatusOut)
+    async def version_status(
+        request: Request, user_id: auth.CurrentUser, db: auth.DB
+    ) -> VersionStatusOut:
+        installed = auth.settings(request).image_tag
+        if installed == "development":
+            return VersionStatusOut(version=application.version, latest=None, status="local")
+        # Release the connection used to authenticate before waiting on GitHub.
+        await db.rollback()
+        checker: ReleaseChecker = application.state.releases
+        return await checker.status(installed)
 
     @application.get("/manifest.webmanifest", include_in_schema=False)
     async def manifest(db: auth.DB, language: ServerLanguage) -> JSONResponse:
